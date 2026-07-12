@@ -72,9 +72,7 @@ class SlotChooserTest {
 
     @Test
     void lru_overwritesLeastRecentlyUsed() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {7, 8, 9 - 1});
-        // reserved sanitized to {7, 8}; add another for a 3-slot test instead:
-        c = new SlotChooser(OrderingPolicy.LRU, new int[] {6, 7, 8});
+        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {6, 7, 8});
         // usageOrder starts [6, 7, 8] (as reserved order). LRU = 8.
         assertEquals(PickOutcome.placeIntoReserved(8), c.choose(NOT_IN_HOTBAR)); // -> [8,6,7]
         assertEquals(PickOutcome.placeIntoReserved(7), c.choose(NOT_IN_HOTBAR)); // -> [7,8,6]
