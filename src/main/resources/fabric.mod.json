@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "id": "pickblock-slots",
+  "version": "${version}",
+  "name": "Pick Block Slots",
+  "description": "Constrains Pick Block to user-configured reserved hotbar slots, so it never clobbers slots you dedicate to food, rockets, tools, etc. Client-side only.",
+  "authors": [],
+  "contact": {
+    "sources": "https://github.com/TODO/pickblock-slots"
+  },
+  "license": "MIT",
+  "icon": "assets/pickblock-slots/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.pickblockslots.client.PickBlockSlotsClient"
+    ]
+  },
+  "mixins": [
+    "pickblock-slots.client.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "minecraft": "~26.2",
+    "java": ">=21",
+    "fabric-api": "*"
+  },
+  "suggests": {
+    "modmenu": "*",
+    "cloth-config": "*"
+  }
+}
