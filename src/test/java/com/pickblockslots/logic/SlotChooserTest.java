@@ -13,58 +13,74 @@ class SlotChooserTest {
 
     private static final int NOT_IN_HOTBAR = -1;
 
+    /** Shorthand for the placement outcome, to keep assertions short. */
+    private static PickOutcome place(int slot) {
+        return PickOutcome.placeIntoReserved(slot);
+    }
+
+    /** Shorthand for the select-existing outcome. */
+    private static PickOutcome select(int slot) {
+        return PickOutcome.selectExisting(slot);
+    }
+
+    private static SlotChooser lru(int... reserved) {
+        return new SlotChooser(OrderingPolicy.LRU, reserved);
+    }
+
+    private static SlotChooser slotOrder(int... reserved) {
+        return new SlotChooser(OrderingPolicy.SLOT_ORDER, reserved);
+    }
+
     // ---- Case 1: picked item already in a reserved slot ----
 
     @Test
     void pickedItemInReservedSlot_selectsInPlace() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {8});
-        PickOutcome o = c.choose(8);
-        assertEquals(PickOutcome.selectExisting(8), o);
+        SlotChooser c = lru(8);
+        assertEquals(select(8), c.choose(8));
     }
 
     @Test
     void pickedItemInReservedSlot_marksItMostRecentlyUsed() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {7, 8});
+        SlotChooser c = lru(7, 8);
         // Initially usageOrder = [7, 8]; LRU target would be 8.
-        c.choose(7); // selecting reserved slot 7 makes it MRU → [7, 8] unchanged front
+        // Selecting reserved slot 7 makes it MRU; front stays [7, 8].
+        c.choose(7);
         // Now a placement should overwrite the LRU, which is 8.
-        PickOutcome o = c.choose(NOT_IN_HOTBAR);
-        assertEquals(PickOutcome.placeIntoReserved(8), o);
+        assertEquals(place(8), c.choose(NOT_IN_HOTBAR));
     }
 
     // ---- Case 2: picked item already in a non-reserved hotbar slot ----
 
     @Test
     void pickedItemInNonReservedHotbarSlot_selectsInPlace_noClobber() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {8});
-        PickOutcome o = c.choose(1); // slot 1 not reserved
-        assertEquals(PickOutcome.selectExisting(1), o);
+        SlotChooser c = lru(8);
+        assertEquals(select(1), c.choose(1)); // slot 1 not reserved
     }
 
     @Test
     void case2_doesNotDisturbLruState() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {7, 8});
+        SlotChooser c = lru(7, 8);
         c.choose(3); // non-reserved hotbar hit; must not touch usage order
         assertEquals(Arrays.asList(7, 8), c.usageOrderView());
         // Placement still overwrites original LRU (8).
-        assertEquals(PickOutcome.placeIntoReserved(8), c.choose(NOT_IN_HOTBAR));
+        assertEquals(place(8), c.choose(NOT_IN_HOTBAR));
     }
 
     // ---- Case 3: item not in hotbar, single reserved slot ----
 
     @Test
     void singleReservedSlot_alwaysPlacesThere() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {8});
-        assertEquals(PickOutcome.placeIntoReserved(8), c.choose(NOT_IN_HOTBAR));
-        assertEquals(PickOutcome.placeIntoReserved(8), c.choose(NOT_IN_HOTBAR));
+        SlotChooser c = lru(8);
+        assertEquals(place(8), c.choose(NOT_IN_HOTBAR));
+        assertEquals(place(8), c.choose(NOT_IN_HOTBAR));
     }
 
     @Test
     void singleReservedSlot_lruAndSlotOrderAgree() {
-        SlotChooser lru = new SlotChooser(OrderingPolicy.LRU, new int[] {5});
-        SlotChooser so = new SlotChooser(OrderingPolicy.SLOT_ORDER, new int[] {5});
+        SlotChooser a = lru(5);
+        SlotChooser b = slotOrder(5);
         for (int i = 0; i < 3; i++) {
-            assertEquals(lru.choose(NOT_IN_HOTBAR), so.choose(NOT_IN_HOTBAR));
+            assertEquals(a.choose(NOT_IN_HOTBAR), b.choose(NOT_IN_HOTBAR));
         }
     }
 
@@ -72,84 +88,88 @@ class SlotChooserTest {
 
     @Test
     void lru_overwritesLeastRecentlyUsed() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {6, 7, 8});
+        SlotChooser c = lru(6, 7, 8);
         // usageOrder starts [6, 7, 8] (as reserved order). LRU = 8.
-        assertEquals(PickOutcome.placeIntoReserved(8), c.choose(NOT_IN_HOTBAR)); // -> [8,6,7]
-        assertEquals(PickOutcome.placeIntoReserved(7), c.choose(NOT_IN_HOTBAR)); // -> [7,8,6]
-        assertEquals(PickOutcome.placeIntoReserved(6), c.choose(NOT_IN_HOTBAR)); // -> [6,7,8]
-        assertEquals(PickOutcome.placeIntoReserved(8), c.choose(NOT_IN_HOTBAR)); // wraps
+        assertEquals(place(8), c.choose(NOT_IN_HOTBAR)); // -> [8, 6, 7]
+        assertEquals(place(7), c.choose(NOT_IN_HOTBAR)); // -> [7, 8, 6]
+        assertEquals(place(6), c.choose(NOT_IN_HOTBAR)); // -> [6, 7, 8]
+        assertEquals(place(8), c.choose(NOT_IN_HOTBAR)); // wraps
     }
 
     @Test
     void lru_selectingReservedSlotAffectsNextPlacement() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {6, 7, 8});
+        SlotChooser c = lru(6, 7, 8);
         // Player re-picks an item already sitting in reserved slot 8.
         c.choose(8); // marks 8 MRU → [8, 6, 7]; LRU now 7
-        assertEquals(PickOutcome.placeIntoReserved(7), c.choose(NOT_IN_HOTBAR));
+        assertEquals(place(7), c.choose(NOT_IN_HOTBAR));
     }
 
     // ---- Case 3: SLOT_ORDER behavior ----
 
     @Test
     void slotOrder_rotatesAscendingAndWraps() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.SLOT_ORDER, new int[] {6, 7, 8});
-        assertEquals(PickOutcome.placeIntoReserved(6), c.choose(NOT_IN_HOTBAR));
-        assertEquals(PickOutcome.placeIntoReserved(7), c.choose(NOT_IN_HOTBAR));
-        assertEquals(PickOutcome.placeIntoReserved(8), c.choose(NOT_IN_HOTBAR));
-        assertEquals(PickOutcome.placeIntoReserved(6), c.choose(NOT_IN_HOTBAR)); // wrap
+        SlotChooser c = slotOrder(6, 7, 8);
+        assertEquals(place(6), c.choose(NOT_IN_HOTBAR));
+        assertEquals(place(7), c.choose(NOT_IN_HOTBAR));
+        assertEquals(place(8), c.choose(NOT_IN_HOTBAR));
+        assertEquals(place(6), c.choose(NOT_IN_HOTBAR)); // wrap
     }
 
     @Test
     void slotOrder_firstPlacementIsLowestSlot() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.SLOT_ORDER, new int[] {3, 5});
-        assertEquals(PickOutcome.placeIntoReserved(3), c.choose(NOT_IN_HOTBAR));
+        SlotChooser c = slotOrder(3, 5);
+        assertEquals(place(3), c.choose(NOT_IN_HOTBAR));
     }
 
     // ---- Configuration handling ----
 
     @Test
     void reservedSlots_sanitizedDedupedSortedBounded() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {8, 8, -1, 9, 100, 3});
+        SlotChooser c = lru(8, 8, -1, 9, 100, 3);
         assertArrayEqualsUnordered(new int[] {3, 8}, c.reservedSlots());
     }
 
     @Test
     void emptyReservedSet_placementThrows_selectStillWorks() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {});
+        SlotChooser c = lru();
         assertFalse(c.hasReservedSlots());
-        // A placement requirement must throw so the mixin knows to fall back to vanilla.
-        assertThrows(IllegalStateException.class, () -> c.choose(NOT_IN_HOTBAR));
+        // A placement requirement must throw so the mixin knows to fall back
+        // to vanilla.
+        assertThrows(
+                IllegalStateException.class,
+                () -> c.choose(NOT_IN_HOTBAR));
         // But selecting an existing hotbar item is still fine.
-        assertEquals(PickOutcome.selectExisting(2), c.choose(2));
+        assertEquals(select(2), c.choose(2));
     }
 
     @Test
     void reconfigure_preservesLruForSurvivingSlots() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {6, 7, 8});
+        SlotChooser c = lru(6, 7, 8);
         c.choose(NOT_IN_HOTBAR); // overwrite 8 → [8, 6, 7]
         // Reconfigure keeping {7, 8}; surviving order among them stays [8, 7].
         c.setReservedSlots(new int[] {7, 8});
         assertEquals(Arrays.asList(8, 7), c.usageOrderView());
         // LRU is 7, so next placement hits 7.
-        assertEquals(PickOutcome.placeIntoReserved(7), c.choose(NOT_IN_HOTBAR));
+        assertEquals(place(7), c.choose(NOT_IN_HOTBAR));
     }
 
     @Test
     void reconfigure_newSlotsAppendedAsLeastRecentlyUsed() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {8});
+        SlotChooser c = lru(8);
         c.choose(NOT_IN_HOTBAR); // usage [8]
-        c.setReservedSlots(new int[] {5, 8}); // 5 is new → appended LRU: [8, 5]
+        // 5 is new → appended as LRU, giving [8, 5].
+        c.setReservedSlots(new int[] {5, 8});
         // Newly added slot 5 should be overwritten first.
-        assertEquals(PickOutcome.placeIntoReserved(5), c.choose(NOT_IN_HOTBAR));
+        assertEquals(place(5), c.choose(NOT_IN_HOTBAR));
     }
 
     @Test
     void changingPolicyAtRuntimeTakesEffect() {
-        SlotChooser c = new SlotChooser(OrderingPolicy.LRU, new int[] {6, 7, 8});
-        assertEquals(PickOutcome.placeIntoReserved(8), c.choose(NOT_IN_HOTBAR)); // LRU
+        SlotChooser c = lru(6, 7, 8);
+        assertEquals(place(8), c.choose(NOT_IN_HOTBAR)); // LRU
         c.setPolicy(OrderingPolicy.SLOT_ORDER);
         // Last used was 8; next ascending wraps to 6.
-        assertEquals(PickOutcome.placeIntoReserved(6), c.choose(NOT_IN_HOTBAR));
+        assertEquals(place(6), c.choose(NOT_IN_HOTBAR));
     }
 
     @Test
@@ -158,12 +178,15 @@ class SlotChooserTest {
         assertEquals(OrderingPolicy.LRU, c.policy());
     }
 
-    private static void assertArrayEqualsUnordered(int[] expected, int[] actual) {
+    private static void assertArrayEqualsUnordered(
+            int[] expected, int[] actual) {
         int[] a = expected.clone();
         int[] b = actual.clone();
         Arrays.sort(a);
         Arrays.sort(b);
-        assertTrue(Arrays.equals(a, b),
-                "expected " + Arrays.toString(a) + " but was " + Arrays.toString(b));
+        assertTrue(
+                Arrays.equals(a, b),
+                "expected " + Arrays.toString(a)
+                        + " but was " + Arrays.toString(b));
     }
 }

@@ -3,9 +3,9 @@ package com.pickblockslots.logic;
 /**
  * The decision produced by {@link SlotChooser} for a single Pick Block action.
  *
- * <p>This is a plain data object with no Minecraft dependency so it can be unit
- * tested in isolation. The mixin layer translates it into the appropriate game
- * action (select a slot, creative-set a stack, or send a SWAP click).
+ * <p>This is a plain data object with no Minecraft dependency so it can be
+ * unit tested in isolation. The mixin layer translates it into the appropriate
+ * game action (select a slot, creative-set a stack, or send a SWAP click).
  */
 public final class PickOutcome {
 
@@ -19,7 +19,8 @@ public final class PickOutcome {
 
         /**
          * The item must be placed into reserved {@link #slot}, which then
-         * becomes the active hand. Covers DESIGN.md case 3 (inventory/creative).
+         * becomes the active hand. Covers DESIGN.md case 3
+         * (inventory/creative).
          */
         PLACE_INTO_RESERVED
     }

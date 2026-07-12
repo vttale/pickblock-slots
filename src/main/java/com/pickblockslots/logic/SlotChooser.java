@@ -14,16 +14,16 @@ import java.util.List;
  * <p>Decision logic (see DESIGN.md):
  * <ol>
  *   <li>Picked item already in a reserved slot → SELECT that slot.</li>
- *   <li>Picked item already in a non-reserved hotbar slot → SELECT it in place
- *       (respect intentional placements; never clobber).</li>
+ *   <li>Picked item already in a non-reserved hotbar slot → SELECT it in
+ *       place (respect intentional placements; never clobber).</li>
  *   <li>Otherwise → PLACE into a reserved slot chosen by the ordering policy,
  *       and make it active.</li>
  * </ol>
  *
- * <p>LRU state is tracked here: every time a reserved slot is chosen or selected
- * it is marked most-recently-used, so the chooser survives across many picks
- * within a session. The chooser is single-threaded (called from the client/render
- * thread) so it is intentionally not synchronized.
+ * <p>LRU state is tracked here: every time a reserved slot is chosen or
+ * selected it is marked most-recently-used, so the chooser survives across
+ * many picks within a session. The chooser is single-threaded (called from the
+ * client/render thread) so it is intentionally not synchronized.
  */
 public final class SlotChooser {
 
@@ -32,12 +32,16 @@ public final class SlotChooser {
 
     private OrderingPolicy policy;
 
-    /** Reserved slot indices, ascending, deduplicated, each in [0, HOTBAR_SIZE). */
+    /**
+     * Reserved slot indices, ascending, deduplicated, each in
+     * [0, HOTBAR_SIZE).
+     */
     private int[] reserved;
 
     /**
      * Reserved slots ordered most-recently-used first. Used for LRU selection
-     * and to advance SLOT_ORDER rotation. Always a permutation of {@link #reserved}.
+     * and to advance SLOT_ORDER rotation. Always a permutation of
+     * {@link #reserved}.
      */
     private final List<Integer> usageOrder = new ArrayList<>();
 
@@ -49,31 +53,34 @@ public final class SlotChooser {
     /**
      * Decide what to do for a pick.
      *
-     * @param pickedSlotInHotbar the hotbar slot (0–8) already containing an item
-     *        that matches the picked item, or -1 if the picked item is not
-     *        currently in the hotbar. The mixin computes this by scanning the
-     *        hotbar for a stack matching the pick target.
+     * @param pickedSlotInHotbar the hotbar slot (0–8) already containing an
+     *        item that matches the picked item, or -1 if the picked item is
+     *        not currently in the hotbar. The mixin computes this by scanning
+     *        the hotbar for a stack matching the pick target.
      * @return the action the caller should perform
-     * @throws IllegalStateException if no slots are reserved and a placement is
-     *         required; callers should guard against an empty reserved set (the
-     *         mod treats "no reserved slots" as "fall back to vanilla").
+     * @throws IllegalStateException if no slots are reserved and a placement
+     *         is required; callers should guard against an empty reserved set
+     *         (the mod treats "no reserved slots" as "fall back to vanilla").
      */
     public PickOutcome choose(int pickedSlotInHotbar) {
-        // Cases 1 & 2: the item is already somewhere in the hotbar. Select in place.
+        // Cases 1 & 2: the item is already somewhere in the hotbar. Select it
+        // in place.
         if (pickedSlotInHotbar >= 0 && pickedSlotInHotbar < HOTBAR_SIZE) {
             if (isReserved(pickedSlotInHotbar)) {
                 // Case 1: touching a reserved slot counts as using it.
                 markUsed(pickedSlotInHotbar);
             }
-            // Case 2: non-reserved hotbar slot — select in place, no LRU update.
+            // Case 2: non-reserved hotbar slot — select in place, no LRU
+            // update.
             return PickOutcome.selectExisting(pickedSlotInHotbar);
         }
 
         // Case 3: must place into a reserved slot.
         if (reserved.length == 0) {
             throw new IllegalStateException(
-                    "choose() requires a placement but no slots are reserved; "
-                            + "callers must fall back to vanilla when reserved set is empty");
+                    "choose() requires a placement but no slots are "
+                            + "reserved; callers must fall back to vanilla "
+                            + "when reserved set is empty");
         }
         int target = pickTargetForPlacement();
         markUsed(target);
@@ -89,7 +96,8 @@ public final class SlotChooser {
     private int pickTargetForPlacement() {
         if (policy == OrderingPolicy.SLOT_ORDER) {
             int last = usageOrder.isEmpty() ? -1 : usageOrder.get(0);
-            // First reserved slot strictly greater than the last used; wrap to lowest.
+            // First reserved slot strictly greater than the last used; wrap to
+            // the lowest.
             for (int slot : reserved) {
                 if (slot > last) {
                     return slot;
@@ -97,8 +105,9 @@ public final class SlotChooser {
             }
             return reserved[0];
         }
-        // LRU: least-recently-used is the tail of usageOrder. usageOrder always
-        // contains every reserved slot, so this is safe when reserved.length > 0.
+        // LRU: least-recently-used is the tail of usageOrder. usageOrder
+        // always contains every reserved slot, so this is safe when
+        // reserved.length > 0.
         return usageOrder.get(usageOrder.size() - 1);
     }
 
@@ -122,8 +131,8 @@ public final class SlotChooser {
     }
 
     /**
-     * Update the reserved set. Input is sanitized: values outside [0,
-     * HOTBAR_SIZE) are dropped and duplicates removed; result is sorted
+     * Update the reserved set. Input is sanitized: values outside
+     * [0, HOTBAR_SIZE) are dropped and duplicates removed; result is sorted
      * ascending. LRU history is preserved for slots that remain reserved, with
      * newly-added slots appended as least-recently-used so an existing slot is
      * overwritten first.
@@ -147,8 +156,9 @@ public final class SlotChooser {
         }
         this.reserved = clean;
 
-        // Rebuild usageOrder: keep prior ordering for surviving slots (most-recent
-        // first), then append any newly-reserved slots as least-recently-used.
+        // Rebuild usageOrder: keep prior ordering for surviving slots
+        // (most-recent first), then append any newly-reserved slots as
+        // least-recently-used.
         List<Integer> rebuilt = new ArrayList<>();
         for (Integer s : usageOrder) {
             if (s >= 0 && s < HOTBAR_SIZE && seen[s]) {
