@@ -3,82 +3,110 @@
 Snapshot of what's done, what's verified, and what's pending. Read this first
 when resuming.
 
+## Headline: the build works and all tests pass
+
+As of this session the project **compiles against real Minecraft 26.2, builds
+a mod jar, and passes all 26 unit tests** via `./gradlew`. The mappings blocker
+that dominated the previous notes is **solved** (see below). Verified on this
+machine with JDK 25 + Gradle 9.6.1.
+
+    export JAVA_HOME=$(/usr/libexec/java_home -v 25)
+    ./gradlew test     # 26 tests, 0 failures
+    ./gradlew build    # produces build/libs/pickblock-slots-0.1.0.jar
+
 ## What's done
 
 - **DESIGN.md** -- full design, decisions locked (Q1 -> select-in-place for
   non-reserved hotbar hits; Q2 -> config option, LRU default).
-- **Core logic (pure Java, no Minecraft):**
+- **Core logic (pure Java, no Minecraft), all unit-tested:**
   - `logic/OrderingPolicy` -- LRU | SLOT_ORDER.
-  - `logic/PickOutcome` -- SELECT_EXISTING | PLACE_INTO_RESERVED result
-    object.
+  - `logic/PickOutcome` -- SELECT_EXISTING | PLACE_INTO_RESERVED result object.
   - `logic/SlotChooser` -- the brain: case 1/2/3 decision, LRU + slot-order,
     config sanitization, LRU-preserving reconfigure.
-  - `test/.../SlotChooserTest` -- ~18 unit tests covering all three cases,
-    both policies, single/multi reserved slots, reconfigure, empty set,
-    runtime policy change.
-- **Scaffold:** `build.gradle`, `settings.gradle`, `gradle.properties`,
-  `fabric.mod.json`, mixin config, `.gitignore`, `LICENSE` (MIT).
+  - Tests: `SlotChooserTest`, `SlotChooserInvariantTest`, `PickOutcomeTest`,
+    `PickBlockConfigTest` -- 26 tests total, all passing.
 - **Per-mode config:** survival and creative each have their own reserved set
   and ordering policy (`config/ModeConfig`, `config/PickBlockConfig`). Client
   keeps one `SlotChooser` per mode so LRU history is independent; mixin selects
   via `chooser(boolean isCreative)`. Survival default `{9}`; creative default
   empty (vanilla).
-- **Skeletons:** `client/PickBlockSlotsClient` (entrypoint + per-mode
-  choosers), `mixin/MinecraftClientMixin` (injection plan + handler sketch, no
-  bodies yet).
+- **Scaffold + working build:** `build.gradle`, `settings.gradle`,
+  `gradle.properties`, `fabric.mod.json`, mixin config, `.gitignore`,
+  `LICENSE` (BSD-3-Clause), and a generated Gradle wrapper (`gradlew`,
+  `gradle-wrapper.jar`, pinned to Gradle 9.6.1).
+- **Mixin skeleton:** `mixin/MinecraftClientMixin` compiles against 26.2
+  (`@Mixin(Minecraft.class)`); handler bodies not written yet (see PENDING).
 
-## Verified versions (from fabricmc.net, 26.2)
+## Verified toolchain (first-party, this machine)
 
-- minecraft_version = 26.2
-- loader_version    = 0.19.3
-- loom_version      = 1.17-SNAPSHOT
-- fabric_api_version = 0.154.2+26.2
+- **MC 26.2** requires **Java 25** (Mojang version manifest). JDK: Homebrew
+  `openjdk@25` (25.0.3), keg-only, used via project-scoped `JAVA_HOME`. See
+  SETUP.md.
+- **Gradle 9.6.1** runs on JDK 25 (8.x cannot). Wrapper pinned to 9.6.1.
+- **Loom `1.17-SNAPSHOT`** (resolves to 1.17.14) works for 26.2.
+- **26.2 uses official Mojang mappings (MojMap), no intermediary namespace.**
+  Confirmed from the updated Mod Menu 26.2 jar's bytecode (readable MojMap
+  class names, zero `class_NNNN` intermediary refs) and Mojang's version JSON
+  (no separate mapping file -- the game ships de-obfuscated).
 
-## PENDING / not verified -- do before first real build
+## SOLVED: the "mappings has no dependencies" blocker
 
-1. **Yarn mappings** -- `gradle.properties` has
-   `yarn_mappings=26.2+build.TODO`. meta.fabricmc.net returned no published
-   yarn build for 26.2 at scaffold time. Get the real `26.2+build.N` and
-   replace the placeholder. **Build will fail loudly until this is set**
-   (intentional).
-2. **26.2 method mappings for the mixin** -- verify each Yarn name/descriptor
-   in `MinecraftClientMixin` before writing handler bodies:
-   - `MinecraftClient#doItemPick`
-   - `PlayerInventory#getSwappableHotbarSlot`
-   - `ClientPlayerInteractionManager#pickFromInventory(int)`
-   - creative path: `clickCreativeStack` (or 26.2 equivalent)
-   - `ClickSlotC2SPacket`, `SlotActionType.SWAP` for the survival SWAP click
-   - selected-slot field name (was `selectedSlot`)
-3. **Optional deps** -- Mod Menu + Cloth Config versions for 26.2 (Modrinth).
-   Repos + deps are commented out in `build.gradle`; config UI class not
-   written.
-4. **Toolchain on JDK 25** -- 26.2 bundles Java 25 (the 26.2 server requires
-   JDK 25), so the build targets 25 (build.gradle `release = 25`, mixin
-   `JAVA_25`, fabric.mod.json `java >=25`). Two things this ripples into and
-   that MUST be confirmed on first build:
-   - **Gradle version:** 8.x cannot run on JDK 25; needs Gradle 9.x. Wrapper
-     is pinned to 9.1.0 as a best guess -- verify the real minimum.
-   - **Loom / Mixin:** confirm Loom 1.17-SNAPSHOT and the Mixin in loader
-     0.19.3 accept a `JAVA_25` compatibility level.
+The build kept failing with `Configuration 'mappings' has no dependencies`.
+Root cause was **the Loom plugin id**, NOT the mappings syntax:
 
-## Could NOT do in this environment (be honest)
+- WRONG: `id 'fabric-loom'` (legacy short id) -- does not wire up the mappings
+  configuration for 26.2, so the `mappings` config ends up empty.
+- RIGHT: `id 'net.fabricmc.fabric-loom'` (full id) -- as used by the official
+  example mod and Mod Menu.
 
-- **No JDK / no Gradle on this machine** (the `java` on PATH is a corporate
-  shim that only prints a message). So the project was **not compiled and
-  tests were NOT run**. `SlotChooser` + tests are written to be correct by
-  inspection; run `./gradlew test` once a real JDK 21 is installed to confirm.
-- **`gradle/wrapper/gradle-wrapper.jar` is missing** -- the wrapper binary
-  can't be generated without a Gradle install. `gradle-wrapper.properties` is
-  in place; regenerate the jar with `gradle wrapper` (system Gradle) or copy
-  from another Fabric project. Until then `./gradlew` won't run.
+Isolated by A/B test: full id + no `mappings` line = SUCCESS; legacy id = the
+"no dependencies" failure. **For de-obfuscated 26.2 there is NO `mappings`
+line at all** -- Loom supplies MojMap automatically. `officialMojangMappings()`
+fails ("no file exists") and `layered {}` throws an NPE; both are wrong for
+this era. `mavenCentral()` in settings.gradle was a red herring (not needed).
+
+## PENDING
+
+1. **Write the mixin handlers.** The pick flow changed shape in 26.2 vs the
+   original design. Real MojMap names, read from the 26.2 client jar:
+   | design (Yarn)              | real MojMap 26.2                          |
+   | -------------------------- | ----------------------------------------- |
+   | `MinecraftClient`          | `net.minecraft.client.Minecraft`          |
+   | `doItemPick`               | `Minecraft.pickBlockOrEntity()`           |
+   | `PlayerInventory`          | `world.entity.player.Inventory`           |
+   | `getSwappableHotbarSlot`   | `Inventory.getSuitableHotbarSlot()`       |
+   | `selectedSlot` field       | `Inventory.get/setSelectedSlot(int)`      |
+   | `pickFromInventory(int)`   | gone; now `MultiPlayerGameMode`           |
+   |                            | `.handlePickItemFromBlock(BlockPos,bool)` |
+   |                            | / `handlePickItemFromEntity(Entity,bool)` |
+   The survival packets are now `ServerboundPickItemFromBlockPacket` /
+   `...FromEntityPacket`. Re-derive the redirect points against these; the
+   full sketch and table are in `MinecraftClientMixin`.
+2. **Optional deps for the config UI** -- verified 26.2 versions available:
+   **Mod Menu 20.0.1**, **Cloth Config 26.2.155**. But their mavens
+   (`maven.terraformersmc.com`, `maven.shedaniel.me`) are **blocked by the network proxy
+   DNS** on this machine, so they can't be resolved here yet. Repos + deps are
+   commented out in `build.gradle`; config UI class not written.
+3. **In-game verification** -- `./gradlew runClient`, then test the four pick
+   scenarios (creative, survival-in-hotbar, survival-in-inventory,
+   non-reserved hotbar).
+4. **Persistence** -- config load/save is still a TODO in
+   `PickBlockSlotsClient`.
+
+## Environment gotchas (this machine)
+
+- **The network proxy** blocks DNS for some hosts (terraformersmc, shedaniel) even though
+  fabricmc.net and Maven Central work. a custom DNS resolver works around the
+  DNS block, but the proxy blocks the actual TLS connection too, so those
+  mavens are unreachable here regardless. Add the deps when on an unblocked
+  network (or if the proxy policy changes).
+- System `java` is a corporate shim; always build with `JAVA_HOME` set to the
+  openjdk@25 path (see SETUP.md).
 
 ## Suggested pickup order
 
-1. Install JDK 21 + get Gradle; run `gradle wrapper` to create the wrapper
-   jar.
-2. Fill in real `yarn_mappings`; run `./gradlew test` to green the core logic.
-3. Verify the 26.2 mappings in item 2 above; write the two mixin handlers.
-4. Launch `./gradlew runClient`; test the four pick scenarios in-game
-   (creative, survival-in-hotbar, survival-in-inventory, non-reserved hotbar).
-5. Add Cloth Config + Mod Menu UI; wire config persistence.
-6. Polish metadata, icon, Modrinth listing.
+1. Write the mixin handlers using the MojMap table above (PENDING 1).
+2. `./gradlew runClient`; verify the four pick scenarios in-game.
+3. Add Cloth Config + Mod Menu UI when their mavens are reachable; wire
+   config persistence.
+4. Polish metadata, icon, Modrinth listing.

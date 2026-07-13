@@ -28,9 +28,12 @@ N-deep pick buffer.
 - **Side:** Client-only. No server component, works on any vanilla server
   (see "Server nuance" for why, and how we stay client-only).
 - **Config:** Mod Menu + Cloth Config dependency is acceptable.
-- **Target:** Minecraft (Java) 26.2. Yarn method names below are
-  current-convention and MUST be re-verified against real 26.2 mappings at
-  scaffold time.
+- **Target:** Minecraft (Java) 26.2, which uses official Mojang mappings
+  (MojMap) -- Yarn is discontinued and there is no intermediary namespace.
+  The method names in the sections below are written in the *old Yarn* style
+  for historical continuity; the verified MojMap equivalents (read from the
+  26.2 client jar) live in the mapping table in `MinecraftClientMixin` and in
+  STATUS.md. The design's *approach* still holds; only the names changed.
 
 ## Behavior
 
@@ -110,14 +113,21 @@ Per mode:
 - **Ordering policy:** LRU (default) | Slot order.
 - (Possible later) per-slot behavior toggles; keep v1 minimal.
 
-## Open items / to verify at scaffold time
+## Open items
 
-- Exact 26.2 Yarn mappings for: `doItemPick`, `addPickBlock`,
-  `getSwappableHotbarSlot`, `pickFromInventory`, `clickCreativeStack`,
-  `ClickSlotC2SPacket`, `SlotActionType.SWAP`, `PickFromInventoryC2SPacket`.
-- Fabric Loader / Fabric API / Yarn / Loom versions available for 26.2.
-- Cloth Config + Mod Menu versions compatible with 26.2.
-- LRU state: tracked in-memory per session; decide whether to persist.
+Most scaffold-time unknowns are now resolved; see STATUS.md for the live list.
+Remaining design-level items:
+
+- **Mixin injection points for 26.2.** The pick flow changed shape: it now
+  runs through `Minecraft.pickBlockOrEntity()` and
+  `MultiPlayerGameMode.handlePickItemFromBlock/Entity`, with
+  `Inventory.getSuitableHotbarSlot()` as the vanilla slot chooser and
+  `ServerboundPickItemFrom{Block,Entity}Packet` on the wire. Re-derive the
+  redirects against these (table in `MinecraftClientMixin`).
+- **LRU state:** tracked in-memory per session; decide whether to persist.
+- Resolved: toolchain (JDK 25 / Gradle 9.6.1 / Loom 1.17-SNAPSHOT), mappings
+  (MojMap, no mappings line), and optional-dep versions (Mod Menu 20.0.1,
+  Cloth Config 26.2.155). See STATUS.md.
 
 ## Publishing (Modrinth)
 

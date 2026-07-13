@@ -53,48 +53,35 @@ Do NOT run the `.zshrc` PATH line from Homebrew's caveats unless you want JDK
 scoped to this project. (The `CPPFLAGS` caveat is only for compiling native C
 against the JDK headers -- irrelevant here.)
 
-## 2. Gradle: use the wrapper (with one first-time bootstrap)
+## 2. Gradle: use the wrapper
 
-Fabric projects are normally built with the **Gradle wrapper** -- the
-`./gradlew` script that downloads the correct Gradle version on first run. You
-would just type `./gradlew test`.
+The Gradle wrapper is already committed (`gradlew` + `gradle-wrapper.jar`,
+pinned to Gradle 9.6.1), so no system Gradle install is needed -- just:
 
-**Catch:** the wrapper needs a `gradle-wrapper.jar` binary that is not yet in
-this repo (it could not be generated in the environment where the project was
-scaffolded). So `./gradlew` will not work until that jar exists. Pick one:
+    export JAVA_HOME=$(/usr/libexec/java_home -v 25)
+    ./gradlew test
 
-- **Bootstrap once, then use the wrapper (recommended):**
-
-      brew install gradle
-      cd ~/proj/pickblock-slots
-      gradle wrapper        # generates gradle/wrapper/gradle-wrapper.jar
-
-  After that, `./gradlew ...` works and you may uninstall the system Gradle.
-
-- **Skip the wrapper entirely:** keep `brew install gradle` and just run
-  `gradle test` / `gradle build` directly.
-
-**Gradle version matters on JDK 25:** Gradle 8.x cannot *run* on JDK 25; you
-need Gradle 9.x. The wrapper is pinned to 9.1.0 as a best guess -- if the
-system Gradle you install for bootstrapping is older than what JDK 25 needs,
-it will say so plainly.
+Gradle 8.x cannot run on JDK 25; 9.x is required and 9.6.1 is confirmed
+working here. If you ever need to regenerate the wrapper, `brew install gradle`
+then `gradle wrapper --gradle-version 9.6.1`.
 
 ## 3. Run the tests
 
-The pure-logic tests (SlotChooser, PickOutcome, per-mode config) need no
-Minecraft and should pass first:
+    ./gradlew test     # 26 tests, all passing
+    ./gradlew build    # produces build/libs/pickblock-slots-0.1.0.jar
 
-    ./gradlew test        # or: gradle test
+Both are confirmed green against real Minecraft 26.2. (There is no `mappings`
+line in build.gradle: 26.2 ships de-obfuscated with official Mojang mappings,
+which Loom supplies automatically. The one requirement is the full Loom plugin
+id `net.fabricmc.fabric-loom` -- the legacy short `fabric-loom` id fails.)
 
-Building the actual mod will still fail until the pending items in STATUS.md
-are resolved -- notably the real Yarn mappings string in gradle.properties.
-
-## 4. Run the client (once the mod builds)
+## 4. Run the client (once handlers are written)
 
     ./gradlew runClient
 
 Then test the pick scenarios in-game per STATUS.md (creative,
-survival-in-hotbar, survival-in-inventory, non-reserved hotbar).
+survival-in-hotbar, survival-in-inventory, non-reserved hotbar). Note the
+mixin handler bodies are not written yet -- see STATUS.md PENDING.
 
 ## Installing the built mod (end users)
 
@@ -102,8 +89,9 @@ Once packaged, drop the built jar into your Minecraft `mods/` folder alongside
 Fabric API (and, optionally, Mod Menu + Cloth Config for the config UI). No
 JDK needed to run it.
 
-## Still to confirm on first real build
+## Still pending
 
-See STATUS.md "PENDING". In particular: the Yarn mappings string, the JDK-25
-toolchain ripples (exact Gradle minimum; Loom + Mixin `JAVA_25` support), and
-the optional-dependency versions (Mod Menu, Cloth Config).
+See STATUS.md "PENDING": writing the mixin handlers (MojMap name table is
+there), adding the optional config-UI deps (Mod Menu 20.0.1, Cloth Config
+26.2.155 -- currently unreachable here due to proxy DNS blocking their
+mavens), in-game verification, and config persistence.

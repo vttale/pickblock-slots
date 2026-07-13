@@ -39,11 +39,19 @@ public final class SlotChooser {
     private int[] reserved;
 
     /**
-     * Reserved slots ordered most-recently-used first. Used for LRU selection
-     * and to advance SLOT_ORDER rotation. Always a permutation of
-     * {@link #reserved}.
+     * Reserved slots ordered most-recently-used first, for LRU selection.
+     * Always a permutation of {@link #reserved}.
      */
     private final List<Integer> usageOrder = new ArrayList<>();
+
+    /**
+     * SLOT_ORDER cursor: the reserved slot most recently *placed into*, or -1
+     * if none placed yet this session. Kept separate from {@link #usageOrder}
+     * (which is seeded with every reserved slot on configure, so it can't tell
+     * "placed" from "merely reserved"). The first SLOT_ORDER placement must be
+     * the lowest reserved slot, which -1 gives us.
+     */
+    private int lastPlaced = -1;
 
     public SlotChooser(OrderingPolicy policy, int[] reservedSlots) {
         this.policy = policy == null ? OrderingPolicy.LRU : policy;
@@ -84,22 +92,22 @@ public final class SlotChooser {
         }
         int target = pickTargetForPlacement();
         markUsed(target);
+        lastPlaced = target;
         return PickOutcome.placeIntoReserved(target);
     }
 
     /**
      * Choose which reserved slot to overwrite for a placement, per policy.
-     * Both policies use {@link #usageOrder}: for LRU we take the tail
-     * (least-recently used); for SLOT_ORDER we advance past the most recently
-     * used reserved slot in ascending index order.
+     * LRU takes the tail of {@link #usageOrder} (least-recently used);
+     * SLOT_ORDER advances past {@link #lastPlaced} in ascending index order.
      */
     private int pickTargetForPlacement() {
         if (policy == OrderingPolicy.SLOT_ORDER) {
-            int last = usageOrder.isEmpty() ? -1 : usageOrder.get(0);
-            // First reserved slot strictly greater than the last used; wrap to
-            // the lowest.
+            // First reserved slot strictly greater than the last placed; wrap
+            // to the lowest. lastPlaced == -1 (nothing placed) yields the
+            // lowest slot.
             for (int slot : reserved) {
-                if (slot > last) {
+                if (slot > lastPlaced) {
                     return slot;
                 }
             }

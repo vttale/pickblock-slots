@@ -1,5 +1,5 @@
 plugins {
-    id 'fabric-loom' version "${loom_version}"
+    id 'net.fabricmc.fabric-loom' version "${loom_version}"
     id 'java'
 }
 
@@ -19,9 +19,11 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    mappings "net.fabricmc:yarn:${yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${loader_version}"
-    modImplementation(
+    // Mappings intentionally OMITTED: MC 26.2 ships de-obfuscated (no
+    // intermediary namespace, no Mojang mapping file). Matches the working
+    // Mod Menu 26.2 build. See DESIGN.md "Mappings".
+    implementation "net.fabricmc:fabric-loader:${loader_version}"
+    implementation(
             "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}")
 
     // Optional deps for in-game config -- enable alongside the repositories
@@ -64,6 +66,6 @@ tasks.withType(JavaCompile).configureEach {
 
 jar {
     from("LICENSE") {
-        rename { "${it}_${project.archivesBaseName}" }
+        rename { "${it}_${project.base.archivesName.get()}" }
     }
 }
