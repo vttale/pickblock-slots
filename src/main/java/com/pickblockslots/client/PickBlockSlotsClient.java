@@ -61,10 +61,10 @@ public final class PickBlockSlotsClient implements ClientModInitializer {
 
     /**
      * Persist the current config to disk AND apply it to the live choosers.
-     * The config screen mutates the {@link PickBlockConfig} fields in place, so
-     * after saving we must {@link #reload()} to push the new reserved sets and
-     * policies into the running {@link SlotChooser}s -- otherwise the picks
-     * keep using the values from client startup.
+     * The config screen mutates the {@link PickBlockConfig} fields in place,
+     * so after saving we must {@link #reload()} to push the new reserved sets
+     * and policies into the running {@link SlotChooser}s -- otherwise the
+     * picks keep using the values from client startup.
      */
     public static void save() {
         ConfigManager.save(config);
