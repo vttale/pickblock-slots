@@ -52,7 +52,14 @@ when resuming.
 3. **Optional deps** -- Mod Menu + Cloth Config versions for 26.2 (Modrinth).
    Repos + deps are commented out in `build.gradle`; config UI class not
    written.
-4. **Java version** -- assumed Java 21 for 26.2; confirm 26.2 didn't bump it.
+4. **Toolchain on JDK 25** -- 26.2 bundles Java 25 (the 26.2 server requires
+   JDK 25), so the build targets 25 (build.gradle `release = 25`, mixin
+   `JAVA_25`, fabric.mod.json `java >=25`). Two things this ripples into and
+   that MUST be confirmed on first build:
+   - **Gradle version:** 8.x cannot run on JDK 25; needs Gradle 9.x. Wrapper
+     is pinned to 9.1.0 as a best guess -- verify the real minimum.
+   - **Loom / Mixin:** confirm Loom 1.17-SNAPSHOT and the Mixin in loader
+     0.19.3 accept a `JAVA_25` compatibility level.
 
 ## Could NOT do in this environment (be honest)
 

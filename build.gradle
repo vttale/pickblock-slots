@@ -51,14 +51,15 @@ processResources {
 }
 
 java {
-    // MC 26.x era targets Java 21. Adjust if 26.2 raises the requirement.
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    // MC 26.2 bundles Java 25 (the 26.2 server requires JDK 25), so target
+    // 25 to match the runtime the client actually launches with.
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
     withSourcesJar()
 }
 
 tasks.withType(JavaCompile).configureEach {
-    it.options.release = 21
+    it.options.release = 25
 }
 
 jar {
