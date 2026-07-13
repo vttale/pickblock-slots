@@ -40,7 +40,7 @@ Verified in-game (creative): multiple reserved slots rotation for BOTH
 policies -- LRU placed 9->8->9 (highest-first), SLOT_ORDER placed 8->9->8
 (lowest-first, ascending). Both ignored the selected hand.
 
-## Config UX redesign -- DONE (built + unit-tested, screen NOT verified in-game)
+## Config UX redesign -- DONE (built + tested; screen NOT verified in-game)
 
 Both deferred UX items are implemented:
 
