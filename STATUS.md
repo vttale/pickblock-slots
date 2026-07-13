@@ -111,15 +111,16 @@ this era. `mavenCentral()` in settings.gradle was a red herring (not needed).
    |                            | `(id, slot, button, SWAP, player)`        |
    | creative set               | `MultiPlayerGameMode`                     |
    |                            | `.handleCreativeModeItemAdd(stack, slot)` |
-2. **Optional deps for the config UI** -- verified 26.2 versions available:
-   **Mod Menu 20.0.1**, **Cloth Config 26.2.155**. But their mavens
-   (`maven.terraformersmc.com`, `maven.shedaniel.me`) are **blocked by the network proxy
-   DNS** on this machine, so they can't be resolved here yet. Options: add as
-   local file deps from the jars in `/tmp` (works offline), or fetch on an
-   unblocked network. Repos + deps are commented out in `build.gradle`; config
-   UI class not written.
-3. **Persistence** -- config load/save is still a TODO in
-   `PickBlockSlotsClient`.
+2. **Config UI + persistence -- DONE (built, NOT verified in-game).**
+   Mod Menu entrypoint (`ModMenuIntegration`) -> Cloth Config screen
+   (`ConfigScreenBuilder`) with a Survival and a Creative category, each
+   exposing reserved slots (shown 1-9, stored 0-8) and the ordering policy;
+   saving runs `PickBlockSlotsClient.save()`. Persistence via
+   `config/ConfigManager` (Gson -> `config/pickblock-slots.json`), loaded on
+   client init. Deps are **Mod Menu 20.0.1** + **Cloth Config 26.2.155**,
+   consumed as local jars in `./libs` (flatDir) because their mavens are
+   proxy-blocked; see `libs/README.md`. Compiles and packages; the screen
+   itself has NOT been opened in-game.
 
 ## Environment gotchas (this machine)
 
@@ -133,8 +134,10 @@ this era. `mavenCentral()` in settings.gradle was a red herring (not needed).
 
 ## Suggested pickup order
 
-1. `./gradlew runClient`; verify Approach A in-game (PENDING 1). This is the
-   one thing standing between "compiles" and "known to work."
-2. Add Cloth Config + Mod Menu UI (local file deps unblock this offline); wire
-   config persistence.
-3. Polish metadata, icon, Modrinth listing.
+1. `./gradlew runClient`; verify in-game (PENDING 1): the pick behavior
+   (Approach A) AND the config screen (open via Mod Menu, change reserved
+   slots / policy, confirm it saves to `config/pickblock-slots.json` and takes
+   effect). This is the one thing between "compiles" and "known to work."
+2. Polish metadata, icon, Modrinth listing. For a public release build,
+   switch the `./libs` flatDir deps to real maven coordinates on an unblocked
+   network (see `libs/README.md`).

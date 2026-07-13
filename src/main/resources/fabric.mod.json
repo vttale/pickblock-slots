@@ -17,6 +17,9 @@
   "entrypoints": {
     "client": [
       "com.pickblockslots.client.PickBlockSlotsClient"
+    ],
+    "modmenu": [
+      "com.pickblockslots.client.ModMenuIntegration"
     ]
   },
   "mixins": [

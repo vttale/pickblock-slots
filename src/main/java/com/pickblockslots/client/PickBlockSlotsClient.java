@@ -1,5 +1,6 @@
 package com.pickblockslots.client;
 
+import com.pickblockslots.config.ConfigManager;
 import com.pickblockslots.config.ModeConfig;
 import com.pickblockslots.config.PickBlockConfig;
 import com.pickblockslots.logic.SlotChooser;
@@ -25,7 +26,7 @@ public final class PickBlockSlotsClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // TODO: load persisted config here once persistence is wired.
+        config = ConfigManager.load();
         reload();
     }
 
@@ -56,5 +57,10 @@ public final class PickBlockSlotsClient implements ClientModInitializer {
     public static void setConfig(PickBlockConfig newConfig) {
         config = newConfig;
         reload();
+    }
+
+    /** Persist the current config to disk. */
+    public static void save() {
+        ConfigManager.save(config);
     }
 }
