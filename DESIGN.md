@@ -62,39 +62,67 @@ For the common single-reserved-slot case the two are identical. They only
 diverge after multiple reserved slots exist and/or the player manually edits a
 reserved slot. Exposed as a mod option because it's a genuine toss-up per user.
 
-## Server nuance (and why we remain client-only)
+## Server nuance in 26.2 (verified from the client jar)
 
-Pick Block resolves differently depending on context:
+Pick Block was rearchitected to be **server-authoritative** in 26.2. The
+client's `MultiPlayerGameMode.handlePickItemFromBlock(BlockPos, boolean)` (and
+the entity variant) does nothing but send a
+`ServerboundPickItemFromBlockPacket(pos, includeData)` -- just a block position
+and a boolean. The **server** decides both which item is picked and which
+hotbar slot it lands in. There is no longer a client-side
+`getSuitableHotbarSlot()` call to redirect.
 
-- **Creative:** resolved entirely client-side
-  (`doItemPick` -> `addPickBlock` -> `clickCreativeStack`). Fully ours.
-- **Survival, item already in hotbar:** client just changes the selected slot.
-  Ours.
-- **Survival, item in inventory but not hotbar:** vanilla sends
-  `PickFromInventoryC2SPacket` carrying only the *source* slot; the **server**
-  chooses the destination via its own `getSwappableHotbarSlot()`. A client
-  mixin that only rewrites client-side slot preference is therefore ignored
-  here.
+Consequence: the original plan (redirect the client's slot chooser) targets
+code that no longer runs on the client. Note: this likely also explains why
+older slot-locking mods stopped working -- e.g. **Pick Block Pro** advertised
+"lock inventory slots to prevent the picker from switching or replacing the
+item," but hasn't been updated past MC 1.21.3. The client/server split that
+made that approach straightforward appears to have changed here. (We didn't
+inspect their implementation; just noting the timeline fits.)
 
-**Fix (still 100% client-only):** don't use vanilla's pick packet for case 3 in
-survival. Perform the move as a normal hotbar swap -- a `ClickSlotC2SPacket`
-with `SlotActionType.SWAP` and `button = <reserved hotbar index>`. This is the
-identical protocol to hovering an item and pressing a number key, so any
-vanilla server validates it normally. No server-side mod needed.
+The server caring about exact slot positions is presumably about authoritative
+inventory state / persistence across sessions and clients. A client/server API
+that let the client *request* a destination slot would make this trivial, but
+26.2 doesn't offer one.
 
-## Injection approach (mixins)
+## Approach A (chosen): intercept and self-serve the pick, client-side
 
-Prefer surgical redirects over reimplementing `doItemPick` (which is fragile
-across versions):
+Keep the "100% client-only, any vanilla server" guarantee by not relying on the
+server's slot choice at all:
 
-- Redirect the `getSwappableHotbarSlot()` call inside `addPickBlock` to return
-  our chosen reserved slot -> fixes creative + hotbar cases.
-- Redirect/replace the `interactionManager.pickFromInventory(i)` call to run
-  our SWAP logic -> fixes the survival-from-inventory case.
+1. Intercept the pick at `Minecraft.pickBlockOrEntity()` (or the
+   `handlePickItem*` calls) and cancel the vanilla packet path.
+2. Compute the picked stack client-side via
+   `Block.getCloneItemStack(level, pos, includeData)` (entity variant for
+   entities). `includeData` follows the vanilla Ctrl+pick behavior.
+3. Feed the current hotbar state to `SlotChooser` (per-mode) to get the target
+   reserved slot, then realize the move with the same mechanics as before:
+   - **Creative:** set the stack directly into the reserved slot
+     (creative-set), then select it.
+   - **Survival, stack already in inventory:** a normal hotbar swap
+     (`ClickSlotC2SPacket` / SWAP into the reserved slot) -- identical protocol
+     to hovering an item and pressing a number key, which any vanilla server
+     validates.
+   - **Already in a hotbar slot (reserved or not):** just select it
+     (SlotChooser cases 1 and 2), no inventory mutation.
 
-Keep the reserved-slot decision logic in one place (a small `SlotPolicy`
-helper) so both mixins call the same chooser and the LRU/slot-order option
-lives in one spot.
+Keep the reserved-slot decision in one place (`SlotChooser`) so the LRU/slot-
+order option lives in a single tested spot.
+
+**Trade-off / watch-list:** A reimplements more of the pick behavior than a
+one-method redirect, so there's more surface to match vanilla exactly
+(NBT/`includeData` on Ctrl+pick, the "already in inventory" search, edge cases
+around full inventories). If A proves finicky or diverges from vanilla feel,
+fall back to Approach B.
+
+## Approach B (fallback): let vanilla pick, then correct the slot
+
+Let the vanilla server-side pick happen, then when the item lands in the
+"wrong" hotbar slot, move it into a reserved slot with a follow-up inventory
+action. Simpler to reason about, but reactive: may show a one-tick flicker as
+the item appears in vanilla's slot then hops to the reserved one, and requires
+reliably detecting "a pick just completed." Kept as a viable fallback if A's
+extra surface causes trouble.
 
 ## Configuration (Mod Menu + Cloth Config)
 

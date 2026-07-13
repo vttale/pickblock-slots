@@ -14,10 +14,29 @@ machine with JDK 25 + Gradle 9.6.1.
     ./gradlew test     # 26 tests, 0 failures
     ./gradlew build    # produces build/libs/pickblock-slots-0.1.0.jar
 
+## Approach A (pick handlers) is implemented -- NOT yet verified in-game
+
+`mixin/MinecraftClientMixin` cancels vanilla `pickBlockOrEntity()` and
+delegates to `client/PickPerformer`, which performs the pick client-side into
+a reserved
+slot (Approach A in DESIGN.md; B kept as fallback). It compiles against real
+26.2, the mixin is structurally valid, and every Minecraft API call resolves
+against the actual game jar. **But nothing has been run in-game** -- the
+`PickPerformer` logic can't be unit-tested without the client, and the client
+can't be launched in this environment. So its runtime behavior is UNVERIFIED.
+Highest-risk spots to check first when running:
+- Survival: the SWAP container action targeting the reserved hotbar slot
+  (`handleContainerInput(..., ContainerInput.SWAP, ...)`) -- slot mapping and
+  that it doesn't misfire when the item isn't already carried.
+- Creative: local `setItem` + `handleCreativeModeItemAdd` with the *container*
+  slot index (36-44), not the hotbar index -- verify no double-set or flicker.
+- Ctrl+pick (`includeData`) parity with vanilla, and entity picks.
+
 ## What's done
 
 - **DESIGN.md** -- full design, decisions locked (Q1 -> select-in-place for
-  non-reserved hotbar hits; Q2 -> config option, LRU default).
+  non-reserved hotbar hits; Q2 -> config option, LRU default). Approach A
+  chosen for 26.2's server-authoritative pick; B documented as fallback.
 - **Core logic (pure Java, no Minecraft), all unit-tested:**
   - `logic/OrderingPolicy` -- LRU | SLOT_ORDER.
   - `logic/PickOutcome` -- SELECT_EXISTING | PLACE_INTO_RESERVED result object.
@@ -67,30 +86,39 @@ this era. `mavenCentral()` in settings.gradle was a red herring (not needed).
 
 ## PENDING
 
-1. **Write the mixin handlers.** The pick flow changed shape in 26.2 vs the
-   original design. Real MojMap names, read from the 26.2 client jar:
-   | design (Yarn)              | real MojMap 26.2                          |
+1. **In-game verification of Approach A (highest priority).**
+   `./gradlew runClient`, then test the pick scenarios:
+   - creative pick of a new block -> lands in reserved slot, becomes active;
+   - survival pick of a block already in inventory -> SWAP into reserved slot;
+   - pick of an item already in a hotbar slot (reserved and non-reserved) ->
+     just selects it, no inventory churn;
+   - Ctrl+pick (block entity / NBT via `includeData`) matches vanilla;
+   - entity pick;
+   - multiple reserved slots -> LRU vs slot-order rotation behaves.
+   See "Approach A ... NOT yet verified in-game" above for the risk list.
+   Real MojMap names used (from the 26.2 client jar), for reference:
+   | concept                    | 26.2 MojMap                               |
    | -------------------------- | ----------------------------------------- |
-   | `MinecraftClient`          | `net.minecraft.client.Minecraft`          |
-   | `doItemPick`               | `Minecraft.pickBlockOrEntity()`           |
-   | `PlayerInventory`          | `world.entity.player.Inventory`           |
-   | `getSwappableHotbarSlot`   | `Inventory.getSuitableHotbarSlot()`       |
-   | `selectedSlot` field       | `Inventory.get/setSelectedSlot(int)`      |
-   | `pickFromInventory(int)`   | gone; now `MultiPlayerGameMode`           |
-   |                            | `.handlePickItemFromBlock(BlockPos,bool)` |
-   |                            | / `handlePickItemFromEntity(Entity,bool)` |
-   The survival packets are now `ServerboundPickItemFromBlockPacket` /
-   `...FromEntityPacket`. Re-derive the redirect points against these; the
-   full sketch and table are in `MinecraftClientMixin`.
+   | client class               | `net.minecraft.client.Minecraft`          |
+   | pick entry point           | `Minecraft.pickBlockOrEntity()`           |
+   | inventory                  | `world.entity.player.Inventory`           |
+   | selected slot              | `Inventory.get/setSelectedSlot(int)`      |
+   | find item in inv           | `Inventory.findSlotMatchingItem(stack)`   |
+   | block clone stack          | `BlockState.getCloneItemStack(lvl,pos,b)` |
+   | entity pick stack          | `Entity.getPickResult()`                  |
+   | Ctrl held                  | `Minecraft.hasControlDown()`              |
+   | survival swap              | `MultiPlayerGameMode.handleContainerInput`|
+   |                            | `(id, slot, button, SWAP, player)`        |
+   | creative set               | `MultiPlayerGameMode`                     |
+   |                            | `.handleCreativeModeItemAdd(stack, slot)` |
 2. **Optional deps for the config UI** -- verified 26.2 versions available:
    **Mod Menu 20.0.1**, **Cloth Config 26.2.155**. But their mavens
    (`maven.terraformersmc.com`, `maven.shedaniel.me`) are **blocked by the network proxy
-   DNS** on this machine, so they can't be resolved here yet. Repos + deps are
-   commented out in `build.gradle`; config UI class not written.
-3. **In-game verification** -- `./gradlew runClient`, then test the four pick
-   scenarios (creative, survival-in-hotbar, survival-in-inventory,
-   non-reserved hotbar).
-4. **Persistence** -- config load/save is still a TODO in
+   DNS** on this machine, so they can't be resolved here yet. Options: add as
+   local file deps from the jars in `/tmp` (works offline), or fetch on an
+   unblocked network. Repos + deps are commented out in `build.gradle`; config
+   UI class not written.
+3. **Persistence** -- config load/save is still a TODO in
    `PickBlockSlotsClient`.
 
 ## Environment gotchas (this machine)
@@ -105,8 +133,8 @@ this era. `mavenCentral()` in settings.gradle was a red herring (not needed).
 
 ## Suggested pickup order
 
-1. Write the mixin handlers using the MojMap table above (PENDING 1).
-2. `./gradlew runClient`; verify the four pick scenarios in-game.
-3. Add Cloth Config + Mod Menu UI when their mavens are reachable; wire
+1. `./gradlew runClient`; verify Approach A in-game (PENDING 1). This is the
+   one thing standing between "compiles" and "known to work."
+2. Add Cloth Config + Mod Menu UI (local file deps unblock this offline); wire
    config persistence.
-4. Polish metadata, icon, Modrinth listing.
+3. Polish metadata, icon, Modrinth listing.
