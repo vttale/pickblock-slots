@@ -14,27 +14,31 @@ machine with JDK 25 + Gradle 9.6.1.
     ./gradlew test     # 26 tests, 0 failures
     ./gradlew build    # produces build/libs/pickblock-slots-0.1.0.jar
 
-## Approach A (pick handlers) -- CORE VERIFIED IN-GAME (creative)
+## Approach A (pick handlers) -- VERIFIED IN-GAME (creative + survival)
 
 `mixin/MinecraftClientMixin` cancels vanilla `pickBlockOrEntity()` and
 delegates to `client/PickPerformer`, which performs the pick client-side into
 a reserved slot (Approach A in DESIGN.md; B kept as fallback).
 
-Verified in-game (creative, MC 26.2 dev client):
-- Fresh placement: pick of a block not in the hotbar lands in the reserved
-  slot and becomes active, regardless of selected slot / full hotbar.
-- Case 1/2: pick of an item already in a hotbar slot just switches the hand
-  to it, no inventory churn.
-- Live config: changing the reserved slot in the config UI takes effect on the
-  very next pick with no restart (after the save->reload fix).
-- Empty reserved set = vanilla passthrough (creative default before config).
+Verified in-game (MC 26.2 dev client, both modes):
+- Creative fresh placement: pick of a block not in the hotbar creative-sets it
+  into the reserved slot and selects it, regardless of selected slot / full
+  hotbar.
+- Survival SWAP: pick of a block that's in the main inventory (not hotbar)
+  swaps it into the reserved slot; the displaced stack lands in the inventory
+  slot the item came from -- item-conserving, no dupes/loss. Verified the full
+  SLOT_ORDER cycle across a NON-contiguous set (reserved 2-5,8): placements
+  went 2->3->4->5->8->(wrap)2.
+- Case 1/2 (both modes): pick of an item already in a hotbar slot just
+  switches the hand to it, no inventory churn / no rotation change.
+- Both ordering policies: LRU (9->8->9, highest-first) and SLOT_ORDER
+  (lowest-first, ascending, wraps).
+- Placement ignores the selected hand; manual hand changes don't affect LRU.
+- Live config: reserved-slot edits take effect on the next pick, no restart.
+- Empty reserved set = vanilla passthrough.
 
-Still UNVERIFIED (do after lunch / next session):
-- **Survival SWAP path** -- separate code from creative's set path, and the
-  highest-risk piece: `handleContainerInput(..., ContainerInput.SWAP, ...)`
-  with the item present in the main inventory (not hotbar). Needs a survival
-  world + the item already carried.
-- Ctrl+pick (`includeData`) parity, and entity picks.
+Still UNVERIFIED (minor):
+- Ctrl+pick (`includeData`) parity, and entity picks (`getPickResult`).
 
 Verified in-game (creative): multiple reserved slots rotation for BOTH
 policies -- LRU placed 9->8->9 (highest-first), SLOT_ORDER placed 8->9->8
