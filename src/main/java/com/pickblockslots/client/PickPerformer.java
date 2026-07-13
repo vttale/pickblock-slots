@@ -66,6 +66,18 @@ public final class PickPerformer {
 
         Inventory inv = player.getInventory();
         int existing = findHotbarSlot(inv, picked);
+
+        // Survival can only *place* an item it can obtain -- the SWAP needs
+        // the stack to already be somewhere in the inventory. If a placement
+        // would be required (item not already in the hotbar) but the item
+        // isn't carried, do nothing: don't advance the rotation (choose()
+        // mutates LRU/slot-order state) and don't change the selected slot.
+        // Let vanilla handle it. Creative always succeeds (infinite items).
+        if (!creative && existing < 0
+                && inv.findSlotMatchingItem(picked) < 0) {
+            return false;
+        }
+
         PickOutcome outcome = chooser.choose(existing);
 
         switch (outcome.kind()) {
@@ -113,12 +125,15 @@ public final class PickPerformer {
         return -1;
     }
 
-    /** Realize a PLACE_INTO_RESERVED outcome for the given slot. */
+    /**
+     * Realize a PLACE_INTO_RESERVED outcome for the given slot. Selection is
+     * set only after a placement actually happens, so a no-op pick never
+     * changes the held slot. (tryPick already guarantees survival placements
+     * have an obtainable item, so the survival branch always places.)
+     */
     private static void placeIntoReserved(Minecraft mc,
             MultiPlayerGameMode gameMode, LocalPlayer player, Inventory inv,
             ItemStack picked, int reservedSlot, boolean creative) {
-        inv.setSelectedSlot(reservedSlot);
-
         if (creative) {
             // Creative: update the local inventory (the game-mode call below
             // only sends the packet, it does not touch local state), then tell
@@ -128,15 +143,15 @@ public final class PickPerformer {
             inv.setItem(reservedSlot, picked.copy());
             gameMode.handleCreativeModeItemAdd(picked.copy(),
                     inventoryToContainerSlot(reservedSlot));
+            inv.setSelectedSlot(reservedSlot);
             return;
         }
 
-        // Survival: if the item exists elsewhere in the inventory, swap it
-        // into the reserved slot via a SWAP container action (same protocol as
-        // hovering the item and pressing the reserved slot's number key). If
-        // it is not carried, there is nothing to place; leave the reserved
-        // slot selected and let the player deal with it (matches "no free
-        // item").
+        // Survival: swap the item into the reserved slot via a SWAP container
+        // action (same protocol as hovering the item and pressing the reserved
+        // slot's number key). Defensive guard: source should always be found
+        // here (tryPick checked), but if not, do nothing rather than select an
+        // empty slot.
         int source = inv.findSlotMatchingItem(picked);
         if (source < 0) {
             return;
@@ -144,6 +159,7 @@ public final class PickPerformer {
         int containerSlot = inventoryToContainerSlot(source);
         gameMode.handleContainerInput(player.inventoryMenu.containerId,
                 containerSlot, reservedSlot, ContainerInput.SWAP, player);
+        inv.setSelectedSlot(reservedSlot);
     }
 
     /**
