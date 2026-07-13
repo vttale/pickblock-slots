@@ -14,23 +14,40 @@ machine with JDK 25 + Gradle 9.6.1.
     ./gradlew test     # 26 tests, 0 failures
     ./gradlew build    # produces build/libs/pickblock-slots-0.1.0.jar
 
-## Approach A (pick handlers) is implemented -- NOT yet verified in-game
+## Approach A (pick handlers) -- CORE VERIFIED IN-GAME (creative)
 
 `mixin/MinecraftClientMixin` cancels vanilla `pickBlockOrEntity()` and
 delegates to `client/PickPerformer`, which performs the pick client-side into
-a reserved
-slot (Approach A in DESIGN.md; B kept as fallback). It compiles against real
-26.2, the mixin is structurally valid, and every Minecraft API call resolves
-against the actual game jar. **But nothing has been run in-game** -- the
-`PickPerformer` logic can't be unit-tested without the client, and the client
-can't be launched in this environment. So its runtime behavior is UNVERIFIED.
-Highest-risk spots to check first when running:
-- Survival: the SWAP container action targeting the reserved hotbar slot
-  (`handleContainerInput(..., ContainerInput.SWAP, ...)`) -- slot mapping and
-  that it doesn't misfire when the item isn't already carried.
-- Creative: local `setItem` + `handleCreativeModeItemAdd` with the *container*
-  slot index (36-44), not the hotbar index -- verify no double-set or flicker.
-- Ctrl+pick (`includeData`) parity with vanilla, and entity picks.
+a reserved slot (Approach A in DESIGN.md; B kept as fallback).
+
+Verified in-game (creative, MC 26.2 dev client):
+- Fresh placement: pick of a block not in the hotbar lands in the reserved
+  slot and becomes active, regardless of selected slot / full hotbar.
+- Case 1/2: pick of an item already in a hotbar slot just switches the hand
+  to it, no inventory churn.
+- Live config: changing the reserved slot in the config UI takes effect on the
+  very next pick with no restart (after the save->reload fix).
+- Empty reserved set = vanilla passthrough (creative default before config).
+
+Still UNVERIFIED (do after lunch / next session):
+- **Survival SWAP path** -- separate code from creative's set path, and the
+  highest-risk piece: `handleContainerInput(..., ContainerInput.SWAP, ...)`
+  with the item present in the main inventory (not hotbar). Needs a survival
+  world + the item already carried.
+- Multiple reserved slots rotation (LRU vs SLOT_ORDER) in-game.
+- Ctrl+pick (`includeData`) parity, and entity picks.
+
+## Future / deferred UX (agreed, not yet built)
+
+1. **Reserved-slots input as a range string.** Replace the Cloth int-list
+   (row-per-slot with +/-) with a single text field using the print-dialog
+   paradigm: e.g. `1-4,9` (hyphen = inclusive range, comma = discrete). Parse
+   to the internal 0-8 set, sanitize, and render the stored set back to a
+   canonical string. Pairs naturally with item 2.
+2. **Config screen layout.** The current Cloth "tabs" for Survival/Creative
+   are confusing -- the *selected* tab is dimmed, which reads as disabled.
+   Prefer one screen with two sub-category headers (Cloth sub-categories)
+   instead of separate category tabs.
 
 ## What's done
 
