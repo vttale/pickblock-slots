@@ -62,6 +62,13 @@ For the common single-reserved-slot case the two are identical. They only
 diverge after multiple reserved slots exist and/or the player manually edits a
 reserved slot. Exposed as a mod option because it's a genuine toss-up per user.
 
+**LRU tracks pick-block history only.** "Recently used" means recently filled
+or selected *by pick block* -- manually changing the held slot (scroll wheel,
+number keys) does NOT update the LRU order. This keeps the model simple ("which
+reserved slot did pick block most recently touch") and avoids hooking the
+manual hand-change path. Consequence: the next placement may overwrite a slot
+you just manually selected. Considered and intentionally left as-is.
+
 ## Server nuance in 26.2 (verified from the client jar)
 
 Pick Block was rearchitected to be **server-authoritative** in 26.2. The
