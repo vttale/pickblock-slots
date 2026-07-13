@@ -34,8 +34,10 @@ N-deep pick buffer.
 
 ## Behavior
 
-Given a configured set `R` of reserved hotbar slot indices (0-8 internally,
-shown as 1-9 in the UI):
+The reserved set is configured separately per game mode (see Configuration);
+the logic below applies to whichever set is active for the player's current
+mode. Given that configured set `R` of reserved hotbar slot indices (0-8
+internally, shown as 1-9 in the UI):
 
 1. **Picked item already sits in a reserved slot** -> select that slot. No
    churn.
@@ -93,8 +95,18 @@ lives in one spot.
 
 ## Configuration (Mod Menu + Cloth Config)
 
-- **Reserved slots:** the set of hotbar slots Pick Block may use (UI: 1-9).
-  Default: `{9}` (single slot, matches the primary use case).
+Settings are split **per game mode** (survival and creative), because the user
+reserves different slots in each: survival typically dedicates several slots
+(pickaxe, food, rockets), while creative usually needs few or none. Each mode
+has its own reserved set and ordering policy, and each keeps its own LRU
+rotation state at runtime.
+
+Per mode:
+
+- **Reserved slots:** the set of hotbar slots Pick Block may use (UI: 1-9). An
+  empty set means Pick Block behaves like vanilla for that mode.
+  - Survival default: `{9}` (single slot, matches the primary use case).
+  - Creative default: empty (vanilla behavior).
 - **Ordering policy:** LRU (default) | Slot order.
 - (Possible later) per-slot behavior toggles; keep v1 minimal.
 
@@ -110,4 +122,11 @@ lives in one spot.
 ## Publishing (Modrinth)
 
 Intended for public release, so: clear config labels/tooltips, sensible
-defaults, license (TBD -- MIT likely), and standard fabric.mod.json metadata.
+defaults, license (TBD -- BSD or MIT), and standard fabric.mod.json metadata.
+
+## Credits
+
+Code and design developed in collaboration with Claude Opus 4.8 (Anthropic),
+working from the mod concept and requirements set by the project author. The
+same attribution should carry into the eventual README when the mod is
+packaged for release.

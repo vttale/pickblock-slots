@@ -25,9 +25,10 @@ import org.spongepowered.asm.mixin.Mixin;
  * </ul>
  *
  * <p>Both redirects funnel through
- * {@link com.pickblockslots.client.PickBlockSlotsClient#chooser()} so the
- * LRU/slot-order decision lives in one tested place. When the reserved set is
- * empty, defer to vanilla.
+ * {@link com.pickblockslots.client.PickBlockSlotsClient#chooser(boolean)},
+ * passing whether the player is in creative, so the LRU/slot-order decision
+ * lives in one tested place and each mode keeps its own reserved set and
+ * rotation state. When the reserved set is empty, defer to vanilla.
  *
  * <p>The concrete {@code @Redirect}/{@code @WrapOperation} handlers are
  * omitted here on purpose: writing them against unverified descriptors would
@@ -61,7 +62,8 @@ public abstract class MinecraftClientMixin {
     //   }
     //
     // Handler logic sketch:
-    //   var chooser = PickBlockSlotsClient.chooser();
+    //   boolean creative = client.interactionManager.hasCreativeInventory();
+    //   var chooser = PickBlockSlotsClient.chooser(creative);
     //   if (!chooser.hasReservedSlots()) return vanilla();   // fall back
     //   int existing = scanHotbarForMatch(pickedStack);      // -1 if absent
     //   PickOutcome o = chooser.choose(existing);

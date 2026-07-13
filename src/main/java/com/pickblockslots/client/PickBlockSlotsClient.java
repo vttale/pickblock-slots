@@ -1,20 +1,27 @@
 package com.pickblockslots.client;
 
+import com.pickblockslots.config.ModeConfig;
 import com.pickblockslots.config.PickBlockConfig;
 import com.pickblockslots.logic.SlotChooser;
 import net.fabricmc.api.ClientModInitializer;
 
 /**
- * Client entrypoint. Holds the shared {@link SlotChooser} and config so the
- * mixin layer can consult a single source of truth.
+ * Client entrypoint. Holds the shared config and one {@link SlotChooser} per
+ * game mode so the mixin layer can consult a single source of truth.
+ *
+ * <p>Survival and creative get separate choosers so each keeps its own LRU
+ * history: the reserved sets differ per mode, so their rotation state must not
+ * be shared. The mixin selects the right one via {@link #chooser(boolean)}.
  */
 public final class PickBlockSlotsClient implements ClientModInitializer {
 
     public static final String MOD_ID = "pickblock-slots";
 
     private static PickBlockConfig config = new PickBlockConfig();
-    private static SlotChooser chooser =
-            new SlotChooser(config.orderingPolicy, config.reservedSlots);
+    private static SlotChooser survivalChooser =
+            newChooser(config.survival);
+    private static SlotChooser creativeChooser =
+            newChooser(config.creative);
 
     @Override
     public void onInitializeClient() {
@@ -22,14 +29,24 @@ public final class PickBlockSlotsClient implements ClientModInitializer {
         reload();
     }
 
-    /** Re-sync the chooser after a config change. */
-    public static void reload() {
-        chooser.setPolicy(config.orderingPolicy);
-        chooser.setReservedSlots(config.reservedSlots);
+    private static SlotChooser newChooser(ModeConfig mode) {
+        return new SlotChooser(mode.orderingPolicy, mode.reservedSlots);
     }
 
-    public static SlotChooser chooser() {
-        return chooser;
+    /** Re-sync both choosers after a config change. */
+    public static void reload() {
+        syncChooser(survivalChooser, config.survival);
+        syncChooser(creativeChooser, config.creative);
+    }
+
+    private static void syncChooser(SlotChooser chooser, ModeConfig mode) {
+        chooser.setPolicy(mode.orderingPolicy);
+        chooser.setReservedSlots(mode.reservedSlots);
+    }
+
+    /** The chooser for the given mode. */
+    public static SlotChooser chooser(boolean isCreative) {
+        return isCreative ? creativeChooser : survivalChooser;
     }
 
     public static PickBlockConfig config() {

@@ -18,9 +18,14 @@ when resuming.
     runtime policy change.
 - **Scaffold:** `build.gradle`, `settings.gradle`, `gradle.properties`,
   `fabric.mod.json`, mixin config, `.gitignore`, `LICENSE` (MIT).
-- **Skeletons:** `client/PickBlockSlotsClient` (entrypoint + shared chooser),
-  `config/PickBlockConfig` (Cloth-free holder), `mixin/MinecraftClientMixin`
-  (injection plan + handler sketch, no bodies yet).
+- **Per-mode config:** survival and creative each have their own reserved set
+  and ordering policy (`config/ModeConfig`, `config/PickBlockConfig`). Client
+  keeps one `SlotChooser` per mode so LRU history is independent; mixin selects
+  via `chooser(boolean isCreative)`. Survival default `{9}`; creative default
+  empty (vanilla).
+- **Skeletons:** `client/PickBlockSlotsClient` (entrypoint + per-mode
+  choosers), `mixin/MinecraftClientMixin` (injection plan + handler sketch, no
+  bodies yet).
 
 ## Verified versions (from fabricmc.net, 26.2)
 
