@@ -24,7 +24,7 @@ dependencies {
     modImplementation(
             "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}")
 
-    // Optional deps for in-game config — enable alongside the repositories
+    // Optional deps for in-game config -- enable alongside the repositories
     // above.
     // modImplementation "com.terraformersmc:modmenu:${modmenu_version}"
     // modApi(

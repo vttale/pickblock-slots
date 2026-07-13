@@ -100,7 +100,7 @@ class SlotChooserTest {
     void lru_selectingReservedSlotAffectsNextPlacement() {
         SlotChooser c = lru(6, 7, 8);
         // Player re-picks an item already sitting in reserved slot 8.
-        c.choose(8); // marks 8 MRU → [8, 6, 7]; LRU now 7
+        c.choose(8); // marks 8 MRU -> [8, 6, 7]; LRU now 7
         assertEquals(place(7), c.choose(NOT_IN_HOTBAR));
     }
 
@@ -145,7 +145,7 @@ class SlotChooserTest {
     @Test
     void reconfigure_preservesLruForSurvivingSlots() {
         SlotChooser c = lru(6, 7, 8);
-        c.choose(NOT_IN_HOTBAR); // overwrite 8 → [8, 6, 7]
+        c.choose(NOT_IN_HOTBAR); // overwrite 8 -> [8, 6, 7]
         // Reconfigure keeping {7, 8}; surviving order among them stays [8, 7].
         c.setReservedSlots(new int[] {7, 8});
         assertEquals(Arrays.asList(8, 7), c.usageOrderView());
@@ -157,7 +157,7 @@ class SlotChooserTest {
     void reconfigure_newSlotsAppendedAsLeastRecentlyUsed() {
         SlotChooser c = lru(8);
         c.choose(NOT_IN_HOTBAR); // usage [8]
-        // 5 is new → appended as LRU, giving [8, 5].
+        // 5 is new -> appended as LRU, giving [8, 5].
         c.setReservedSlots(new int[] {5, 8});
         // Newly added slot 5 should be overwritten first.
         assertEquals(place(5), c.choose(NOT_IN_HOTBAR));

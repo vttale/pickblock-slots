@@ -1,4 +1,4 @@
-# pickblock-slots — Design
+# pickblock-slots -- Design
 
 A client-side Fabric mod for Minecraft (Java) 26.2 that constrains Pick Block
 to a user-configured set of **reserved hotbar slots**, so it never clobbers
@@ -9,7 +9,7 @@ slots you dedicate to other things (food, rockets, tools, etc.).
 Vanilla Pick Block picks a destination hotbar slot on its own via
 `getSwappableHotbarSlot()`, which prefers empty slots and avoids replacing
 tools. In practice, when you're holding a tool it dumps the picked block onto
-whatever other slot it likes — routinely stomping slots the player
+whatever other slot it likes -- routinely stomping slots the player
 intentionally reserves for food, rockets, etc. Bar-locking mods try to *block*
 slots; that fights the mechanic instead of steering it, and none behave quite
 right.
@@ -34,15 +34,15 @@ N-deep pick buffer.
 
 ## Behavior
 
-Given a configured set `R` of reserved hotbar slot indices (0–8 internally,
-shown as 1–9 in the UI):
+Given a configured set `R` of reserved hotbar slot indices (0-8 internally,
+shown as 1-9 in the UI):
 
-1. **Picked item already sits in a reserved slot** → select that slot. No
+1. **Picked item already sits in a reserved slot** -> select that slot. No
    churn.
-2. **Picked item already sits in a non-reserved hotbar slot** → just switch the
-   active hand to that slot. Touch nothing else. (Decision Q1 → (a): respects
-   intentional placements, never clobbers.)
-3. **Picked item is elsewhere (inventory) or creative** → place it into the
+2. **Picked item already sits in a non-reserved hotbar slot** -> just switch
+   the active hand to that slot. Touch nothing else. (Decision Q1 -> (a):
+   respects intentional placements, never clobbers.)
+3. **Picked item is elsewhere (inventory) or creative** -> place it into the
    next reserved slot per the ordering policy, and make that slot active.
 
 ### Reserved-slot selection ordering (config option)
@@ -62,7 +62,7 @@ reserved slot. Exposed as a mod option because it's a genuine toss-up per user.
 Pick Block resolves differently depending on context:
 
 - **Creative:** resolved entirely client-side
-  (`doItemPick` → `addPickBlock` → `clickCreativeStack`). Fully ours.
+  (`doItemPick` -> `addPickBlock` -> `clickCreativeStack`). Fully ours.
 - **Survival, item already in hotbar:** client just changes the selected slot.
   Ours.
 - **Survival, item in inventory but not hotbar:** vanilla sends
@@ -72,7 +72,7 @@ Pick Block resolves differently depending on context:
   here.
 
 **Fix (still 100% client-only):** don't use vanilla's pick packet for case 3 in
-survival. Perform the move as a normal hotbar swap — a `ClickSlotC2SPacket`
+survival. Perform the move as a normal hotbar swap -- a `ClickSlotC2SPacket`
 with `SlotActionType.SWAP` and `button = <reserved hotbar index>`. This is the
 identical protocol to hovering an item and pressing a number key, so any
 vanilla server validates it normally. No server-side mod needed.
@@ -83,9 +83,9 @@ Prefer surgical redirects over reimplementing `doItemPick` (which is fragile
 across versions):
 
 - Redirect the `getSwappableHotbarSlot()` call inside `addPickBlock` to return
-  our chosen reserved slot → fixes creative + hotbar cases.
+  our chosen reserved slot -> fixes creative + hotbar cases.
 - Redirect/replace the `interactionManager.pickFromInventory(i)` call to run
-  our SWAP logic → fixes the survival-from-inventory case.
+  our SWAP logic -> fixes the survival-from-inventory case.
 
 Keep the reserved-slot decision logic in one place (a small `SlotPolicy`
 helper) so both mixins call the same chooser and the LRU/slot-order option
@@ -93,7 +93,7 @@ lives in one spot.
 
 ## Configuration (Mod Menu + Cloth Config)
 
-- **Reserved slots:** the set of hotbar slots Pick Block may use (UI: 1–9).
+- **Reserved slots:** the set of hotbar slots Pick Block may use (UI: 1-9).
   Default: `{9}` (single slot, matches the primary use case).
 - **Ordering policy:** LRU (default) | Slot order.
 - (Possible later) per-slot behavior toggles; keep v1 minimal.
@@ -110,4 +110,4 @@ lives in one spot.
 ## Publishing (Modrinth)
 
 Intended for public release, so: clear config labels/tooltips, sensible
-defaults, license (TBD — MIT likely), and standard fabric.mod.json metadata.
+defaults, license (TBD -- MIT likely), and standard fabric.mod.json metadata.

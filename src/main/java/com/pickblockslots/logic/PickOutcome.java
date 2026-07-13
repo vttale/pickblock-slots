@@ -45,7 +45,7 @@ public final class PickOutcome {
         return kind;
     }
 
-    /** Hotbar slot index (0–8) this outcome targets. */
+    /** Hotbar slot index (0-8) this outcome targets. */
     public int slot() {
         return slot;
     }

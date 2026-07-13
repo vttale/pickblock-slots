@@ -13,10 +13,10 @@ import java.util.List;
  *
  * <p>Decision logic (see DESIGN.md):
  * <ol>
- *   <li>Picked item already in a reserved slot → SELECT that slot.</li>
- *   <li>Picked item already in a non-reserved hotbar slot → SELECT it in
+ *   <li>Picked item already in a reserved slot -> SELECT that slot.</li>
+ *   <li>Picked item already in a non-reserved hotbar slot -> SELECT it in
  *       place (respect intentional placements; never clobber).</li>
- *   <li>Otherwise → PLACE into a reserved slot chosen by the ordering policy,
+ *   <li>Otherwise -> PLACE into a reserved slot chosen by the ordering policy,
  *       and make it active.</li>
  * </ol>
  *
@@ -53,7 +53,7 @@ public final class SlotChooser {
     /**
      * Decide what to do for a pick.
      *
-     * @param pickedSlotInHotbar the hotbar slot (0–8) already containing an
+     * @param pickedSlotInHotbar the hotbar slot (0-8) already containing an
      *        item that matches the picked item, or -1 if the picked item is
      *        not currently in the hotbar. The mixin computes this by scanning
      *        the hotbar for a stack matching the pick target.
@@ -70,7 +70,7 @@ public final class SlotChooser {
                 // Case 1: touching a reserved slot counts as using it.
                 markUsed(pickedSlotInHotbar);
             }
-            // Case 2: non-reserved hotbar slot — select in place, no LRU
+            // Case 2: non-reserved hotbar slot -- select in place, no LRU
             // update.
             return PickOutcome.selectExisting(pickedSlotInHotbar);
         }

@@ -8,12 +8,12 @@ import com.pickblockslots.logic.OrderingPolicy;
  * the Cloth/Mod Menu integration (see {@code client} package) reads and writes
  * it.
  *
- * <p>Persistence is intentionally simple and not yet wired — see STATUS.md.
+ * <p>Persistence is intentionally simple and not yet wired -- see STATUS.md.
  */
 public final class PickBlockConfig {
 
     /**
-     * Reserved hotbar slots, stored as 0-based indices (0–8). Default is a
+     * Reserved hotbar slots, stored as 0-based indices (0-8). Default is a
      * single slot: index 8 (the rightmost, shown as "9" in the UI), matching
      * the primary use case.
      */

@@ -6,10 +6,10 @@ import org.spongepowered.asm.mixin.Mixin;
 /**
  * Steers Pick Block toward the configured reserved hotbar slots.
  *
- * <p><b>IMPORTANT — mappings not yet verified for 26.2.</b> The method targets
- * below are written against current Yarn conventions and MUST be checked
- * against the real 26.2 mappings before this will compile/inject. Each target
- * is marked TODO(26.2). See STATUS.md for the verification checklist.
+ * <p><b>IMPORTANT -- mappings not yet verified for 26.2.</b> The method
+ * targets below are written against current Yarn conventions and MUST be
+ * checked against the real 26.2 mappings before this will compile/inject. Each
+ * target is marked TODO(26.2). See STATUS.md for the verification checklist.
  *
  * <p>Plan (from DESIGN.md):
  * <ul>
