@@ -16,18 +16,42 @@ build against 25 to match the runtime the client actually launches with.
 
     brew install openjdk@25
 
-Homebrew does not put it on your PATH automatically. It prints a
-`sudo ln -sfn ...` command that symlinks it under
-`/Library/Java/JavaVirtualMachines/` so the system Java tooling can find it.
-Run that, then confirm:
+`openjdk@25` is keg-only, so Homebrew does not symlink it or put it on your
+PATH automatically. It prints a `sudo ln -sfn ...` command that registers the
+JDK under `/Library/Java/JavaVirtualMachines/` so the system Java tooling can
+find it. Run that command, then confirm the JDK is registered:
 
+    sudo ln -sfn /opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk \
+        /Library/Java/JavaVirtualMachines/openjdk-25.jdk
     /usr/libexec/java_home -v 25
+    # prints e.g.
+    # /opt/homebrew/Cellar/openjdk@25/25.0.3/libexec/openjdk.jdk/Contents/Home
 
-> Note: the `java` currently first on this machine's PATH is a corporate shim
-> that only prints a message -- not a real JDK. For this project you want the
-> real JDK 25 resolved first. Prefer scoping that to this project (e.g. set
-> `JAVA_HOME` per shell / via a direnv or a project script) rather than
-> changing your global environment, so it does not disturb your work setup.
+### Point the build at JDK 25 without touching your global env
+
+This machine's `java` is a corporate shim that only prints a message -- not a
+real JDK -- and it stays first on PATH. That's fine: **Gradle uses `JAVA_HOME`,
+not PATH**, so scope the JDK to this project by exporting `JAVA_HOME` in the
+shell you build from:
+
+    export JAVA_HOME=$(/usr/libexec/java_home -v 25)
+
+Verify the JDK itself runs (bypasses the PATH question entirely):
+
+    "$JAVA_HOME/bin/java" -version
+    # -> openjdk version "25.0.3" ...
+
+Plain `java --version` will still print the corporate shim message --
+expected, and harmless for building, since Gradle keys off `JAVA_HOME`. Only if
+you want `java` itself to resolve to 25 in the current shell do you need
+(optional, session-only):
+
+    export PATH="/opt/homebrew/opt/openjdk@25/bin:$PATH"
+
+Do NOT run the `.zshrc` PATH line from Homebrew's caveats unless you want JDK
+25 as your machine-wide default; the per-shell `JAVA_HOME` above keeps it
+scoped to this project. (The `CPPFLAGS` caveat is only for compiling native C
+against the JDK headers -- irrelevant here.)
 
 ## 2. Gradle: use the wrapper (with one first-time bootstrap)
 
