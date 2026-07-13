@@ -34,20 +34,30 @@ Still UNVERIFIED (do after lunch / next session):
   highest-risk piece: `handleContainerInput(..., ContainerInput.SWAP, ...)`
   with the item present in the main inventory (not hotbar). Needs a survival
   world + the item already carried.
-- Multiple reserved slots rotation (LRU vs SLOT_ORDER) in-game.
 - Ctrl+pick (`includeData`) parity, and entity picks.
 
-## Future / deferred UX (agreed, not yet built)
+Verified in-game (creative): multiple reserved slots rotation for BOTH
+policies -- LRU placed 9->8->9 (highest-first), SLOT_ORDER placed 8->9->8
+(lowest-first, ascending). Both ignored the selected hand.
 
-1. **Reserved-slots input as a range string.** Replace the Cloth int-list
-   (row-per-slot with +/-) with a single text field using the print-dialog
-   paradigm: e.g. `1-4,9` (hyphen = inclusive range, comma = discrete). Parse
-   to the internal 0-8 set, sanitize, and render the stored set back to a
-   canonical string. Pairs naturally with item 2.
-2. **Config screen layout.** The current Cloth "tabs" for Survival/Creative
-   are confusing -- the *selected* tab is dimmed, which reads as disabled.
-   Prefer one screen with two sub-category headers (Cloth sub-categories)
-   instead of separate category tabs.
+## Config UX redesign -- DONE (built + unit-tested, screen NOT verified in-game)
+
+Both deferred UX items are implemented:
+
+1. **Reserved-slots range string.** `config/SlotRange` parses/formats the
+   print-dialog syntax (`1-4,9`; comma = discrete, hyphen = inclusive range)
+   to/from the internal 0-8 set, with canonical collapsed output and lenient
+   whitespace. 18 unit tests (`SlotRangeTest`). The config field is now a text
+   box with live validation (invalid input is rejected, not saved).
+2. **Single screen, sub-category headers.** One "Reserved Slots" category with
+   expandable "Survival Mode" / "Creative Mode" sub-categories, replacing the
+   confusing dimmed-tab layout.
+3. **Friendly ordering-policy UI.** Enum shows "Least Recently Used" / "Slot
+   Order" (via `OrderingPolicy.displayName()`), with a tooltip explaining the
+   difference between them.
+
+Compiles (Cloth API usage validated by the compiler) and all 44 tests pass;
+the screen itself has NOT been opened in-game since this rewrite.
 
 ## What's done
 

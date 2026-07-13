@@ -12,10 +12,21 @@ public enum OrderingPolicy {
      * Overwrite the least-recently-used reserved slot, so the freshest N picks
      * survive. Default.
      */
-    LRU,
+    LRU("Least Recently Used"),
 
     /**
      * Rotate through reserved slots in ascending index order, wrapping around.
      */
-    SLOT_ORDER
+    SLOT_ORDER("Slot Order");
+
+    private final String displayName;
+
+    OrderingPolicy(String displayName) {
+        this.displayName = displayName;
+    }
+
+    /** Human-friendly label for the config UI (kept out of the enum name). */
+    public String displayName() {
+        return displayName;
+    }
 }

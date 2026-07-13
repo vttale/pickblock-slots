@@ -2,24 +2,27 @@ package com.pickblockslots.client;
 
 import com.pickblockslots.config.ModeConfig;
 import com.pickblockslots.config.PickBlockConfig;
+import com.pickblockslots.config.SlotRange;
 import com.pickblockslots.logic.OrderingPolicy;
-import com.pickblockslots.logic.SlotChooser;
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Optional;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigCategory;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
+import me.shedaniel.clothconfig2.impl.builders.SubCategoryBuilder;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
 /**
  * Builds the Cloth Config screen for pickblock-slots. Isolated in its own
- * class so that the Cloth Config types are only loaded when the optional mod
- * is present -- {@link ModMenuIntegration} only references this when Cloth
- * Config is on the classpath.
+ * class so the Cloth Config types are only loaded when the optional mod is
+ * present -- {@link ModMenuIntegration} only references this when Cloth Config
+ * is on the classpath.
  *
- * <p>Reserved slots are shown to the user as 1-9 (hotbar keys) but stored
- * internally as 0-8; this class does the +/-1 conversion at the boundary.
+ * <p>Layout: a single category with two expandable sub-categories, "Survival
+ * Mode" and "Creative Mode", rather than separate category tabs (whose
+ * selected-tab-dimmed styling read as disabled). Reserved slots are entered as
+ * a print-style range string ("1-4,9", slots 1-9) and stored internally as
+ * 0-8; {@link SlotRange} handles the conversion and validation.
  */
 public final class ConfigScreenBuilder {
 
@@ -35,81 +38,79 @@ public final class ConfigScreenBuilder {
                 .setSavingRunnable(PickBlockSlotsClient::save);
 
         ConfigEntryBuilder entries = builder.entryBuilder();
+        ConfigCategory category = builder.getOrCreateCategory(
+                Component.literal("Reserved Slots"));
 
-        addModeCategory(builder, entries, "Survival", config.survival);
-        addModeCategory(builder, entries, "Creative", config.creative);
+        category.addEntry(modeSubCategory(
+                entries, "Survival Mode", config.survival));
+        category.addEntry(modeSubCategory(
+                entries, "Creative Mode", config.creative));
 
         return builder.build();
     }
 
-    /** One category (Survival or Creative) with its two settings. */
-    private static void addModeCategory(ConfigBuilder builder,
-            ConfigEntryBuilder entries, String name, ModeConfig mode) {
-        ConfigCategory category =
-                builder.getOrCreateCategory(Component.literal(name));
+    /** A sub-category (Survival or Creative) with its two settings. */
+    private static me.shedaniel.clothconfig2.gui.entries.SubCategoryListEntry
+            modeSubCategory(ConfigEntryBuilder entries, String name,
+            ModeConfig mode) {
+        SubCategoryBuilder sub = entries
+                .startSubCategory(Component.literal(name))
+                .setExpanded(true);
 
-        // Reserved slots, shown as 1-9. Save consumer converts back to 0-8,
-        // sanitizes, and writes into the mode config.
-        category.addEntry(entries
-                .startIntList(Component.literal("Reserved slots (1-9)"),
-                        toDisplayList(mode.reservedSlots))
-                .setDefaultValue(toDisplayList(mode.reservedSlots))
-                .setTooltip(Component.literal(
-                        "Hotbar slots Pick Block may use, 1-9. Empty means "
-                                + "vanilla behavior for this mode."))
-                .setSaveConsumer(list ->
-                        mode.reservedSlots = fromDisplayList(list))
+        // Reserved slots as a range string, e.g. "1-4,9". Invalid input is
+        // rejected via the error supplier so Cloth won't save it; the save
+        // consumer re-parses to the internal 0-8 set.
+        sub.add(entries
+                .startStrField(Component.literal("Reserved slots"),
+                        SlotRange.format(mode.reservedSlots))
+                .setDefaultValue(SlotRange.format(mode.reservedSlots))
+                .setTooltip(
+                        Component.literal(
+                                "Hotbar slots (1-9) Pick Block may use."),
+                        Component.literal(
+                                "Use commas and ranges, e.g. \"1-4,9\"."),
+                        Component.literal(
+                                "Leave empty for normal vanilla behavior."))
+                .setErrorSupplier(ConfigScreenBuilder::validateRange)
+                .setSaveConsumer(text -> {
+                    int[] parsed = SlotRange.parse(text);
+                    if (parsed != null) {
+                        mode.reservedSlots = parsed;
+                    }
+                })
                 .build());
 
-        // Ordering policy.
-        category.addEntry(entries
+        // Ordering policy, with friendly names instead of the enum constants.
+        sub.add(entries
                 .startEnumSelector(Component.literal("Ordering policy"),
                         OrderingPolicy.class, mode.orderingPolicy)
                 .setDefaultValue(mode.orderingPolicy)
-                .setTooltip(Component.literal(
-                        "How to choose which reserved slot to overwrite when "
-                                + "more than one is reserved."))
+                .setEnumNameProvider(value ->
+                        Component.literal(
+                                ((OrderingPolicy) value).displayName()))
+                .setTooltip(
+                        Component.literal(
+                                "Which reserved slot to overwrite when more "
+                                        + "than one is reserved:"),
+                        Component.literal(
+                                "Least Recently Used: overwrite the slot you "
+                                        + "picked into longest ago, so your "
+                                        + "most recent picks survive."),
+                        Component.literal(
+                                "Slot Order: cycle through the reserved slots "
+                                        + "in order, low to high."))
                 .setSaveConsumer(value -> mode.orderingPolicy = value)
                 .build());
+
+        return sub.build();
     }
 
-    /** 0-8 internal indices -> 1-9 display values. */
-    private static List<Integer> toDisplayList(int[] slots) {
-        List<Integer> out = new ArrayList<>();
-        for (int s : slots) {
-            out.add(s + 1);
+    /** Error supplier: empty (no error) when the range string parses. */
+    private static Optional<Component> validateRange(String text) {
+        if (SlotRange.isValid(text)) {
+            return Optional.empty();
         }
-        return out;
-    }
-
-    /**
-     * 1-9 display values -> sanitized 0-8 internal indices: shift down, keep
-     * only values in [0, HOTBAR_SIZE), dedupe, ascending.
-     */
-    private static int[] fromDisplayList(List<Integer> display) {
-        boolean[] seen = new boolean[SlotChooser.HOTBAR_SIZE];
-        for (Integer v : display) {
-            if (v == null) {
-                continue;
-            }
-            int idx = v - 1;
-            if (idx >= 0 && idx < SlotChooser.HOTBAR_SIZE) {
-                seen[idx] = true;
-            }
-        }
-        int count = 0;
-        for (boolean b : seen) {
-            if (b) {
-                count++;
-            }
-        }
-        int[] result = new int[count];
-        int i = 0;
-        for (int s = 0; s < SlotChooser.HOTBAR_SIZE; s++) {
-            if (seen[s]) {
-                result[i++] = s;
-            }
-        }
-        return result;
+        return Optional.of(Component.literal(
+                "Enter slots 1-9 as a list/ranges, e.g. \"1-4,9\"."));
     }
 }
