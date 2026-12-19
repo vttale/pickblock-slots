@@ -11,7 +11,7 @@ skip to "Installing the built mod".
 
 ## 1. Install a JDK 25
 
-Minecraft 26.2 is built on **Java 25** (the 26.2 server requires JDK 25), so
+Minecraft 26.3 and 26.4 are built on **Java 25** (their servers require JDK 25), so
 build against 25 to match the runtime the client actually launches with.
 
     brew install openjdk@25
@@ -55,43 +55,39 @@ against the JDK headers -- irrelevant here.)
 
 ## 2. Gradle: use the wrapper
 
-The Gradle wrapper is already committed (`gradlew` + `gradle-wrapper.jar`,
-pinned to Gradle 9.6.1), so no system Gradle install is needed -- just:
+The Gradle wrapper is committed (`gradlew` + `gradle-wrapper.jar`, pinned to
+Gradle 9.9.4, matching Fabric's 26.4.1 template), so no system Gradle install
+is needed. Gradle 8.x cannot run on JDK 25, and Loom 1.20 needs Gradle 9.8+.
+To regenerate: `./gradlew wrapper --gradle-version <version>`.
+
+## 3. Build and test
+
+There is one jar per Minecraft line; per-version settings live in
+`versions/<mc>.properties`, selected with `-Pmc` (default `default_mc` in
+gradle.properties):
 
     export JAVA_HOME=$(/usr/libexec/java_home -v 25)
-    ./gradlew test
+    ./gradlew test                # 44 tests
+    ./gradlew build -Pmc=26.3     # build/libs/pickblock-slots-<ver>+mc26.3.jar
+    ./gradlew build               # 26.4 (covers 26.4 and 26.4.1)
 
-Gradle 8.x cannot run on JDK 25; 9.x is required and 9.6.1 is confirmed
-working here. If you ever need to regenerate the wrapper, `brew install gradle`
-then `gradle wrapper --gradle-version 9.6.1`.
+Mod Menu and Cloth Config resolve from Modrinth's maven
+(`maven.modrinth:<slug>:<version>`), which is reachable through the proxy; their
+own mavens are not. (There is no `mappings` line in build.gradle: 26.x ships
+de-obfuscated with official Mojang mappings, which Loom supplies
+automatically. The full Loom plugin id `net.fabricmc.fabric-loom` is
+required -- the legacy short `fabric-loom` id fails.)
 
-## 3. Run the tests
+## 4. Run the client
 
-    ./gradlew test     # 26 tests, all passing
-    ./gradlew build    # produces build/libs/pickblock-slots-0.1.0.jar
+    ./gradlew runClient -Pmc=26.3   # or omit -Pmc for 26.4
 
-Both are confirmed green against real Minecraft 26.2. (There is no `mappings`
-line in build.gradle: 26.2 ships de-obfuscated with official Mojang mappings,
-which Loom supplies automatically. The one requirement is the full Loom plugin
-id `net.fabricmc.fabric-loom` -- the legacy short `fabric-loom` id fails.)
-
-## 4. Run the client (once handlers are written)
-
-    ./gradlew runClient
-
-Then test the pick scenarios in-game per STATUS.md (creative,
-survival-in-hotbar, survival-in-inventory, non-reserved hotbar). Note the
-mixin handler bodies are not written yet -- see STATUS.md PENDING.
+Dev-client config is saved in `run/config/pickblock-slots.json` and worlds in
+`run/saves/` (both git-ignored). Opening a world in a newer version converts
+it one-way; copy the folder first if you need to go back.
 
 ## Installing the built mod (end users)
 
-Once packaged, drop the built jar into your Minecraft `mods/` folder alongside
-Fabric API (and, optionally, Mod Menu + Cloth Config for the config UI). No
-JDK needed to run it.
-
-## Still pending
-
-See STATUS.md "PENDING": writing the mixin handlers (MojMap name table is
-there), adding the optional config-UI deps (Mod Menu 20.0.1, Cloth Config
-26.2.155 -- currently unreachable here due to proxy DNS blocking their
-mavens), in-game verification, and config persistence.
+Drop the jar matching your Minecraft version into your `mods/` folder
+alongside Fabric API (and, optionally, Mod Menu + Cloth Config for the config
+UI). No JDK needed to run it.

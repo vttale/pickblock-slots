@@ -3,7 +3,18 @@ plugins {
     id 'java'
 }
 
-version = project.mod_version
+// Per-MC-version settings (minecraft_version, fabric_api_version, ...) come
+// from versions/<mc>.properties. Select with -Pmc=26.3; default: default_mc.
+def mcTarget = project.findProperty('mc') ?: project.default_mc
+def targetFile = file("versions/${mcTarget}.properties")
+if (!targetFile.exists()) {
+    throw new GradleException("No build target versions/${mcTarget}.properties")
+}
+def targetProps = new Properties()
+targetFile.withInputStream { targetProps.load(it) }
+targetProps.each { k, v -> project.ext.set(k, v) }
+
+version = "${project.mod_version}+mc${mcTarget}"
 group = project.maven_group
 
 base {
@@ -11,32 +22,29 @@ base {
 }
 
 repositories {
-    // Mod Menu + Cloth Config are consumed here as local jars in ./libs
-    // (see below), because their mavens are unreachable in the dev
-    // environment (proxy DNS). For a clean release build on an unblocked
-    // network, replace the flatDir + files(...) deps with normal coordinates:
-    //   maven { url = 'https://maven.terraformersmc.com/releases/' }
-    //   maven { url = 'https://maven.shedaniel.me/' }
-    flatDir { dirs "libs" }
+    // Mod Menu + Cloth Config via Modrinth's maven. (Their own mavens --
+    // terraformersmc, shedaniel -- are proxy-blocked in dev; Modrinth isn't.)
+    exclusiveContent {
+        forRepository {
+            maven { name = 'Modrinth'; url = 'https://api.modrinth.com/maven' }
+        }
+        filter { includeGroup 'maven.modrinth' }
+    }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${minecraft_version}"
-    // Mappings intentionally OMITTED: MC 26.2 ships de-obfuscated (no
-    // intermediary namespace, no Mojang mapping file). Matches the working
-    // Mod Menu 26.2 build. See DESIGN.md "Mappings".
+    // Mappings intentionally OMITTED: MC 26.x ships de-obfuscated (no
+    // intermediary namespace, no Mojang mapping file); Loom supplies MojMap.
     implementation "net.fabricmc:fabric-loader:${loader_version}"
     implementation(
             "net.fabricmc.fabric-api:fabric-api:${fabric_api_version}")
 
-    // In-game config UI. Local jars (./libs) via the flatDir repo above,
-    // instead of maven coordinates (their mavens are proxy-blocked in dev).
-    // Plain `implementation` (not `modImplementation`): in the de-obfuscated
-    // 26.2 era there is no intermediary namespace to remap, so mod deps are
-    // consumed like normal libraries -- same as fabric-api above. Fabric
-    // Loader still discovers them as mods in dev via their fabric.mod.json.
-    implementation ":modmenu:${modmenu_version}"
-    implementation ":cloth-config-${cloth_config_version}:"
+    // In-game config UI (optional at runtime; see fabric.mod.json
+    // "suggests"). Plain `implementation`: no intermediary namespace to remap
+    // in the de-obfuscated 26.x era.
+    implementation "maven.modrinth:modmenu:${modmenu_version}"
+    implementation "maven.modrinth:cloth-config:${cloth_config_version}"
 
     // Unit tests for the pure-Java decision logic (no Minecraft on the test
     // path).
@@ -50,14 +58,17 @@ test {
 }
 
 processResources {
-    inputs.property "version", project.version
+    def expansions = [version: project.version,
+                      minecraft_dep: project.minecraft_dep,
+                      loader_version: project.loader_version]
+    inputs.properties expansions
     filesMatching("fabric.mod.json") {
-        expand "version": project.version
+        expand expansions
     }
 }
 
 java {
-    // MC 26.2 bundles Java 25 (the 26.2 server requires JDK 25), so target
+    // MC 26.3/26.4 bundle Java 25 (their servers require JDK 25), so target
     // 25 to match the runtime the client actually launches with.
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25

@@ -15,8 +15,5 @@ remappedSrc/
 bin/
 out/
 
-# Local optional-dependency jars (see libs/README.md) -- not redistributed.
-libs/*.jar
-
 # OS
 .DS_Store

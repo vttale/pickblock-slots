@@ -6,10 +6,12 @@
   "description": "Constrains Pick Block to user-configured reserved hotbar slots, so it never clobbers slots you dedicate to food, rockets, tools, etc. Client-side only.",
   "authors": [
     "David C Lawrence",
-    "Claude Opus 4.8 (Anthropic)"
+    "Claude (Anthropic)"
   ],
   "contact": {
-    "sources": "https://github.com/TODO/pickblock-slots"
+    "homepage": "https://github.com/vttale/pickblock-slots",
+    "sources": "https://github.com/vttale/pickblock-slots",
+    "issues": "https://github.com/vttale/pickblock-slots/issues"
   },
   "license": "BSD-3-Clause",
   "icon": "assets/pickblock-slots/icon.png",
@@ -26,8 +28,8 @@
     "pickblock-slots.client.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.19.3",
-    "minecraft": "~26.2",
+    "fabricloader": ">=${loader_version}",
+    "minecraft": "${minecraft_dep}",
     "java": ">=25",
     "fabric-api": "*"
   },
