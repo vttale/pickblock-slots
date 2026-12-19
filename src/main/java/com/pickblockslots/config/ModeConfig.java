@@ -28,15 +28,16 @@ public final class ModeConfig {
         this.orderingPolicy = orderingPolicy;
     }
 
-    /** Survival default: reserve the rightmost slot (index 8, the "9" key). */
+    /**
+     * Survival default: reserve nothing, so Pick Block behaves like vanilla
+     * until the player opts in. Hotbar layouts are personal; the mod doesn't
+     * presume which slots anyone dedicates to what.
+     */
     public static ModeConfig defaultSurvival() {
-        return new ModeConfig(new int[] {8}, OrderingPolicy.LRU);
+        return new ModeConfig(new int[] {}, OrderingPolicy.LRU);
     }
 
-    /**
-     * Creative default: reserve nothing, so Pick Block behaves like vanilla.
-     * In creative the user rarely needs to protect dedicated slots.
-     */
+    /** Creative default: reserve nothing (vanilla), same as survival. */
     public static ModeConfig defaultCreative() {
         return new ModeConfig(new int[] {}, OrderingPolicy.LRU);
     }

@@ -11,9 +11,9 @@ import org.junit.jupiter.api.Test;
 class PickBlockConfigTest {
 
     @Test
-    void survivalDefaultReservesRightmostSlot() {
+    void survivalDefaultReservesNothing() {
         ModeConfig m = ModeConfig.defaultSurvival();
-        assertArrayEquals(new int[] {8}, m.reservedSlots);
+        assertArrayEquals(new int[] {}, m.reservedSlots);
         assertEquals(OrderingPolicy.LRU, m.orderingPolicy);
     }
 

@@ -42,9 +42,11 @@ public final class ConfigScreenBuilder {
                 Component.literal("Reserved Slots"));
 
         category.addEntry(modeSubCategory(
-                entries, "Survival Mode", config.survival));
+                entries, "Survival Mode", config.survival,
+                ModeConfig.defaultSurvival()));
         category.addEntry(modeSubCategory(
-                entries, "Creative Mode", config.creative));
+                entries, "Creative Mode", config.creative,
+                ModeConfig.defaultCreative()));
 
         return builder.build();
     }
@@ -52,7 +54,7 @@ public final class ConfigScreenBuilder {
     /** A sub-category (Survival or Creative) with its two settings. */
     private static me.shedaniel.clothconfig2.gui.entries.SubCategoryListEntry
             modeSubCategory(ConfigEntryBuilder entries, String name,
-            ModeConfig mode) {
+            ModeConfig mode, ModeConfig defaults) {
         SubCategoryBuilder sub = entries
                 .startSubCategory(Component.literal(name))
                 .setExpanded(true);
@@ -63,7 +65,7 @@ public final class ConfigScreenBuilder {
         sub.add(entries
                 .startStrField(Component.literal("Reserved slots"),
                         SlotRange.format(mode.reservedSlots))
-                .setDefaultValue(SlotRange.format(mode.reservedSlots))
+                .setDefaultValue(SlotRange.format(defaults.reservedSlots))
                 .setTooltip(
                         Component.literal(
                                 "Hotbar slots (1-9) Pick Block may use."),
@@ -84,7 +86,7 @@ public final class ConfigScreenBuilder {
         sub.add(entries
                 .startEnumSelector(Component.literal("Ordering policy"),
                         OrderingPolicy.class, mode.orderingPolicy)
-                .setDefaultValue(mode.orderingPolicy)
+                .setDefaultValue(defaults.orderingPolicy)
                 .setEnumNameProvider(value ->
                         Component.literal(
                                 ((OrderingPolicy) value).displayName()))
