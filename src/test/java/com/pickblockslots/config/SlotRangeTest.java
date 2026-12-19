@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: BSD-3-Clause
+// Copyright (c) 2026, David C Lawrence
+// Authors: David C Lawrence and Claude (Anthropic)
+
 package com.pickblockslots.config;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
