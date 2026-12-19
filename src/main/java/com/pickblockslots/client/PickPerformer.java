@@ -175,7 +175,8 @@ public final class PickPerformer {
         // didn't match and we booked a placement): stay put instead of
         // bouncing between reserved slots. choose() on it marks it as just
         // used, same as a normal select-existing pick.
-        SlotChooser chooser = PickBlockSlotsClient.chooser(player.isCreative());
+        SlotChooser chooser =
+                PickBlockSlotsClient.chooser(player.isCreative());
         for (int slot : chooser.reservedSlots()) {
             if (slot == serverSlot) {
                 chooser.choose(serverSlot);

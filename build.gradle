@@ -12,7 +12,8 @@ plugins {
 def mcTarget = project.findProperty('mc') ?: project.default_mc
 def targetFile = file("versions/${mcTarget}.properties")
 if (!targetFile.exists()) {
-    throw new GradleException("No build target versions/${mcTarget}.properties")
+    throw new GradleException(
+            "No build target versions/${mcTarget}.properties")
 }
 def targetProps = new Properties()
 targetFile.withInputStream { targetProps.load(it) }

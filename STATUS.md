@@ -11,8 +11,8 @@ What remains is release polish only (see "Release checklist" below).
 **Targets: MC 26.3 and 26.4.x (26.2 dropped).** One jar per line:
 
     export JAVA_HOME=$(/usr/libexec/java_home -v 25)
-    ./gradlew build -Pmc=26.3   # -> build/libs/pickblock-slots-0.1.0+mc26.3.jar
-    ./gradlew build             # default 26.4 -> ...+mc26.4.jar (26.4, 26.4.1)
+    ./gradlew build -Pmc=26.3   # build/libs/pickblock-slots-0.1.0+mc26.3.jar
+    ./gradlew build             # default 26.4: ...+mc26.4.jar (26.4, 26.4.1)
     ./gradlew runClient -Pmc=26.3
 
 - Per-version deps live in `versions/<mc>.properties`; fabric.mod.json's
@@ -106,11 +106,11 @@ repeated Ctrl+pick stays put; survival swap/rotation.
 
 ## Environment gotchas (this machine)
 
-- **The network proxy** blocks DNS for some hosts (terraformersmc, shedaniel) even though
-  fabricmc.net and Maven Central work. a custom DNS resolver works around the
-  DNS block, but the proxy blocks the actual TLS connection too, so those
-  mavens are unreachable here regardless. Add the deps when on an unblocked
-  network (or if the proxy policy changes).
+- **The network proxy** blocks DNS for some hosts (terraformersmc,
+  shedaniel) even though fabricmc.net and Maven Central work. A custom DNS
+  resolver works around the DNS block, but the proxy blocks the actual TLS
+  connection too, so those mavens are unreachable here regardless. (Moot now
+  that deps come from Modrinth's maven.)
 - System `java` is a corporate shim; always build with `JAVA_HOME` set to the
   openjdk@25 path (see SETUP.md).
 

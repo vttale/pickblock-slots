@@ -11,8 +11,9 @@ skip to "Installing the built mod".
 
 ## 1. Install a JDK 25
 
-Minecraft 26.3 and 26.4 are built on **Java 25** (their servers require JDK 25), so
-build against 25 to match the runtime the client actually launches with.
+Minecraft 26.3 and 26.4 are built on **Java 25** (their servers require JDK
+25), so build against 25 to match the runtime the client actually launches
+with.
 
     brew install openjdk@25
 
@@ -72,9 +73,9 @@ gradle.properties):
     ./gradlew build               # 26.4 (covers 26.4 and 26.4.1)
 
 Mod Menu and Cloth Config resolve from Modrinth's maven
-(`maven.modrinth:<slug>:<version>`), which is reachable through the proxy; their
-own mavens are not. (There is no `mappings` line in build.gradle: 26.x ships
-de-obfuscated with official Mojang mappings, which Loom supplies
+(`maven.modrinth:<slug>:<version>`), which is reachable through the proxy;
+their own mavens are not. (There is no `mappings` line in build.gradle: 26.x
+ships de-obfuscated with official Mojang mappings, which Loom supplies
 automatically. The full Loom plugin id `net.fabricmc.fabric-loom` is
 required -- the legacy short `fabric-loom` id fails.)
 
