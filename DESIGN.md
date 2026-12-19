@@ -1,6 +1,6 @@
 # pickblock-slots -- Design
 
-A client-side Fabric mod for Minecraft (Java) 26.2 that constrains Pick Block
+A client-side Fabric mod for Minecraft (Java) 26.3 / 26.4 that constrains Pick Block
 to a user-configured set of **reserved hotbar slots**, so it never clobbers
 slots you dedicate to other things (food, rockets, tools, etc.).
 
@@ -28,7 +28,8 @@ N-deep pick buffer.
 - **Side:** Client-only. No server component, works on any vanilla server
   (see "Server nuance" for why, and how we stay client-only).
 - **Config:** Mod Menu + Cloth Config dependency is acceptable.
-- **Target:** Minecraft (Java) 26.2, which uses official Mojang mappings
+- **Target:** Minecraft (Java) 26.3 and 26.4.x (originally developed on 26.2;
+  the pick code is unchanged across 26.2-26.4.1), which use official Mojang mappings
   (MojMap) -- Yarn is discontinued and there is no intermediary namespace.
   The method names in the sections below are written in the *old Yarn* style
   for historical continuity; the verified MojMap equivalents (read from the
@@ -143,8 +144,8 @@ Per mode:
 
 - **Reserved slots:** the set of hotbar slots Pick Block may use (UI: 1-9). An
   empty set means Pick Block behaves like vanilla for that mode.
-  - Survival default: `{9}` (single slot, matches the primary use case).
-  - Creative default: empty (vanilla behavior).
+  - Default for BOTH modes: empty (vanilla behavior). Players opt in; the mod
+    doesn't presume anyone's hotbar layout. (Was survival `{9}` pre-release.)
 - **Ordering policy:** LRU (default) | Slot order.
 - (Possible later) per-slot behavior toggles; keep v1 minimal.
 
@@ -160,9 +161,9 @@ Remaining design-level items:
   `ServerboundPickItemFrom{Block,Entity}Packet` on the wire. Re-derive the
   redirects against these (table in `MinecraftClientMixin`).
 - **LRU state:** tracked in-memory per session; decide whether to persist.
-- Resolved: toolchain (JDK 25 / Gradle 9.6.1 / Loom 1.17-SNAPSHOT), mappings
-  (MojMap, no mappings line), and optional-dep versions (Mod Menu 20.0.1,
-  Cloth Config 26.2.155). See STATUS.md.
+- Resolved: toolchain (JDK 25 / Gradle 9.9.4 / Loom 1.20-SNAPSHOT), mappings
+  (MojMap, no mappings line), and per-MC optional-dep versions in
+  `versions/<mc>.properties`. See STATUS.md.
 
 ## Publishing (Modrinth)
 

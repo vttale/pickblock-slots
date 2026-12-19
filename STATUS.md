@@ -3,16 +3,118 @@
 Snapshot of what's done, what's verified, and what's pending. Read this first
 when resuming.
 
-## Headline: the build works and all tests pass
+## >>> RESUME HERE (2026-12-19: 26.3 + 26.4 verified in-game) <<<
 
-As of this session the project **compiles against real Minecraft 26.2, builds
-a mod jar, and passes all 26 unit tests** via `./gradlew`. The mappings blocker
-that dominated the previous notes is **solved** (see below). Verified on this
-machine with JDK 25 + Gradle 9.6.1.
+**State: feature-complete and verified in-game on BOTH 26.3 and 26.4.**
+What remains is release polish only (see "Release checklist" below).
+
+**Targets: MC 26.3 and 26.4.x (26.2 dropped).** One jar per line:
 
     export JAVA_HOME=$(/usr/libexec/java_home -v 25)
-    ./gradlew test     # 26 tests, 0 failures
-    ./gradlew build    # produces build/libs/pickblock-slots-0.1.0.jar
+    ./gradlew build -Pmc=26.3   # -> build/libs/pickblock-slots-0.1.0+mc26.3.jar
+    ./gradlew build             # default 26.4 -> ...+mc26.4.jar (26.4, 26.4.1)
+    ./gradlew runClient -Pmc=26.3
+
+- Per-version deps live in `versions/<mc>.properties`; fabric.mod.json's
+  `minecraft` range is stamped from there (`~26.3` / `~26.4`).
+- Toolchain matches Fabric's 26.4.1 template: Gradle 9.9.4, Loom
+  1.20-SNAPSHOT (Loom 1.17 can't parse 26.4 metadata), loader 0.20.1.
+- Mod Menu / Cloth Config come from Modrinth's maven (reachable through
+  the proxy); `./libs` is no longer used. Mod Menu for 26.4 is RC-only so far.
+- Both mixin targets (`Minecraft.pickBlockOrEntity`,
+  `ClientPacketListener.handleSetHeldSlot`) have identical signatures in
+  26.2/26.3/26.4/26.4.1.
+
+### Behavior changes this session (all verified in-game)
+
+- **Defaults are empty for both modes** (pure vanilla until the player opts
+  in; was survival `9`). Config-screen **Reset** now resets to the real
+  defaults (it used the current value, so it was permanently greyed out).
+- **Creative re-pick uses the existing stack** from the main inventory
+  (swap, like survival/vanilla) instead of conjuring a fresh copy -- stops
+  stray duplicate stacks accumulating.
+- **Creative displaced item merges** into a matching inventory stack with room
+  before falling back to a free slot (overwrite only if inventory is full --
+  matches vanilla).
+- **Smallest stack first:** when several inventory stacks match, the smallest
+  is pulled into the hotbar (both modes), like hand-refill mods.
+- **Ctrl+pick data block (chest etc., creative):** defers to the server for
+  contents, then moves into the reserved slot. If the server reports it
+  already in a reserved slot, it stays put (fixed bouncing between reserved
+  slots on repeated Ctrl+picks).
+- **Ctrl+pick in survival is an ordinary pick** (server only copies data for
+  creative); previously it left a stale pending request that could hijack a
+  later held-slot update.
+
+### In-game test log (2026-12-19)
+
+26.3 (full run; world converted from the 26.2 test world): config screen
+(edit, save, Reset, persistence across restart); creative normal pick, LRU
+rotation, select-in-place for non-reserved hotbar hits; creative swap-from-
+inventory, displaced-item merge, smallest-stack-first; Ctrl+pick chest
+(contents preserved, flicker negligible, no bounce, pulled from inventory);
+Ctrl+pick plain block; survival swap/rotation across 2-3,7, no-op for
+uncarried items, Ctrl+pick of contents-chest = no-op (vanilla parity);
+entity picks (spawn egg, armor stand, chest boat, minecart, item frame w/ and
+w/o item) in creative + survival; creative full inventory = overwrite
+(vanilla parity); empty reserved set = vanilla passthrough.
+
+26.4 (abbreviated run, same world converted again): config persistence;
+creative pick/LRU, swap-from-inventory, smallest-stack-first (16 of 48+16),
+displaced merge (16 onto 48); entity pick; Ctrl+pick chest from inventory,
+repeated Ctrl+pick stays put; survival swap/rotation.
+
+### Known minor quirks (accepted)
+
+- LRU history is in-memory: a fresh session fills the highest reserved slot
+  first.
+- Survival swaps don't merge the displaced item into a matching stack
+  (item-conserving, never creates new stacks; merging would need extra
+  simulated clicks).
+- A contents-chest in a NON-reserved hotbar slot gets moved into a reserved
+  slot on Ctrl+pick (plain items select in place).
+- Creative Ctrl+pick of a data block with the hand on a reserved slot lands in
+  that slot (vanilla's server picks it), not the LRU slot. Item-conserving.
+
+### Release checklist
+
+- [ ] Optional: smoke test on a real multiplayer server (network latency vs
+      the Ctrl+pick round-trip).
+- [ ] Fix the `github.com/TODO` placeholder in `fabric.mod.json`.
+- [ ] Mod icon (`assets/pickblock-slots/icon.png`).
+- [ ] Modrinth listing: upload the two jars (26.3; 26.4 + 26.4.1).
+
+## MojMap name reference (verified against 26.2; unchanged in 26.3/26.4)
+
+| concept                    | 26.2 MojMap                               |
+| -------------------------- | ----------------------------------------- |
+| client class               | `net.minecraft.client.Minecraft`          |
+| pick entry point           | `Minecraft.pickBlockOrEntity()`           |
+| inventory                  | `world.entity.player.Inventory`           |
+| selected slot              | `Inventory.get/setSelectedSlot(int)`      |
+| find item in inv           | `Inventory.findSlotMatchingItem(stack)`   |
+| free slot / full check     | `Inventory.getFreeSlot()` (-1 if full)    |
+| block clone stack          | `BlockState.getCloneItemStack(lvl,pos,b)` |
+| has block entity           | `BlockState.hasBlockEntity()`             |
+| entity pick stack          | `Entity.getPickResult()`                  |
+| Ctrl held                  | `Minecraft.hasControlDown()`              |
+| survival swap              | `MultiPlayerGameMode.handleContainerInput`|
+|                            | `(id, slot, button, SWAP, player)`        |
+| creative set               | `MultiPlayerGameMode`                     |
+|                            | `.handleCreativeModeItemAdd(stack, slot)` |
+| server pick response       | `ClientboundSetHeldSlotPacket.slot()`     |
+
+## Environment gotchas (this machine)
+
+- **The network proxy** blocks DNS for some hosts (terraformersmc, shedaniel) even though
+  fabricmc.net and Maven Central work. a custom DNS resolver works around the
+  DNS block, but the proxy blocks the actual TLS connection too, so those
+  mavens are unreachable here regardless. Add the deps when on an unblocked
+  network (or if the proxy policy changes).
+- System `java` is a corporate shim; always build with `JAVA_HOME` set to the
+  openjdk@25 path (see SETUP.md).
+
+## History (written against 26.2; kept for reference)
 
 ## Approach A (pick handlers) -- VERIFIED IN-GAME (creative + survival)
 
@@ -78,8 +180,8 @@ the screen itself has NOT been opened in-game since this rewrite.
 - **Per-mode config:** survival and creative each have their own reserved set
   and ordering policy (`config/ModeConfig`, `config/PickBlockConfig`). Client
   keeps one `SlotChooser` per mode so LRU history is independent; mixin selects
-  via `chooser(boolean isCreative)`. Survival default `{9}`; creative default
-  empty (vanilla).
+  via `chooser(boolean isCreative)`. Both modes default to
+  empty (vanilla; players opt in).
 - **Scaffold + working build:** `build.gradle`, `settings.gradle`,
   `gradle.properties`, `fabric.mod.json`, mixin config, `.gitignore`,
   `LICENSE` (BSD-3-Clause), and a generated Gradle wrapper (`gradlew`,
@@ -114,61 +216,3 @@ Isolated by A/B test: full id + no `mappings` line = SUCCESS; legacy id = the
 line at all** -- Loom supplies MojMap automatically. `officialMojangMappings()`
 fails ("no file exists") and `layered {}` throws an NPE; both are wrong for
 this era. `mavenCentral()` in settings.gradle was a red herring (not needed).
-
-## PENDING
-
-1. **In-game verification of Approach A (highest priority).**
-   `./gradlew runClient`, then test the pick scenarios:
-   - creative pick of a new block -> lands in reserved slot, becomes active;
-   - survival pick of a block already in inventory -> SWAP into reserved slot;
-   - pick of an item already in a hotbar slot (reserved and non-reserved) ->
-     just selects it, no inventory churn;
-   - Ctrl+pick (block entity / NBT via `includeData`) matches vanilla;
-   - entity pick;
-   - multiple reserved slots -> LRU vs slot-order rotation behaves.
-   See "Approach A ... NOT yet verified in-game" above for the risk list.
-   Real MojMap names used (from the 26.2 client jar), for reference:
-   | concept                    | 26.2 MojMap                               |
-   | -------------------------- | ----------------------------------------- |
-   | client class               | `net.minecraft.client.Minecraft`          |
-   | pick entry point           | `Minecraft.pickBlockOrEntity()`           |
-   | inventory                  | `world.entity.player.Inventory`           |
-   | selected slot              | `Inventory.get/setSelectedSlot(int)`      |
-   | find item in inv           | `Inventory.findSlotMatchingItem(stack)`   |
-   | block clone stack          | `BlockState.getCloneItemStack(lvl,pos,b)` |
-   | entity pick stack          | `Entity.getPickResult()`                  |
-   | Ctrl held                  | `Minecraft.hasControlDown()`              |
-   | survival swap              | `MultiPlayerGameMode.handleContainerInput`|
-   |                            | `(id, slot, button, SWAP, player)`        |
-   | creative set               | `MultiPlayerGameMode`                     |
-   |                            | `.handleCreativeModeItemAdd(stack, slot)` |
-2. **Config UI + persistence -- DONE (built, NOT verified in-game).**
-   Mod Menu entrypoint (`ModMenuIntegration`) -> Cloth Config screen
-   (`ConfigScreenBuilder`) with a Survival and a Creative category, each
-   exposing reserved slots (shown 1-9, stored 0-8) and the ordering policy;
-   saving runs `PickBlockSlotsClient.save()`. Persistence via
-   `config/ConfigManager` (Gson -> `config/pickblock-slots.json`), loaded on
-   client init. Deps are **Mod Menu 20.0.1** + **Cloth Config 26.2.155**,
-   consumed as local jars in `./libs` (flatDir) because their mavens are
-   proxy-blocked; see `libs/README.md`. Compiles and packages; the screen
-   itself has NOT been opened in-game.
-
-## Environment gotchas (this machine)
-
-- **The network proxy** blocks DNS for some hosts (terraformersmc, shedaniel) even though
-  fabricmc.net and Maven Central work. a custom DNS resolver works around the
-  DNS block, but the proxy blocks the actual TLS connection too, so those
-  mavens are unreachable here regardless. Add the deps when on an unblocked
-  network (or if the proxy policy changes).
-- System `java` is a corporate shim; always build with `JAVA_HOME` set to the
-  openjdk@25 path (see SETUP.md).
-
-## Suggested pickup order
-
-1. `./gradlew runClient`; verify in-game (PENDING 1): the pick behavior
-   (Approach A) AND the config screen (open via Mod Menu, change reserved
-   slots / policy, confirm it saves to `config/pickblock-slots.json` and takes
-   effect). This is the one thing between "compiles" and "known to work."
-2. Polish metadata, icon, Modrinth listing. For a public release build,
-   switch the `./libs` flatDir deps to real maven coordinates on an unblocked
-   network (see `libs/README.md`).

@@ -30,7 +30,29 @@ import net.minecraft.world.phys.HitResult;
  */
 public final class PickPerformer {
 
+    /**
+     * Reserved slot (0-8) a deferred data-block pick should be redirected to,
+     * or -1 if none pending. Set when a Ctrl+pick of a block-entity block is
+     * handed to vanilla (whose server round-trip fills the item's data that
+     * the client doesn't have); consumed by the mixin on
+     * {@code handleSetHeldSlot} when the server reports where it landed. See
+     * DESIGN.md Approach A + the data-block fallback to B.
+     */
+    private static int pendingDataPickSlot = -1;
+
     private PickPerformer() {
+    }
+
+    /** True if a Ctrl+data pick is awaiting the server's slot response. */
+    public static boolean hasPendingDataPick() {
+        return pendingDataPickSlot >= 0;
+    }
+
+    /** The reserved slot a pending data pick should be moved into. */
+    public static int consumePendingDataPickSlot() {
+        int slot = pendingDataPickSlot;
+        pendingDataPickSlot = -1;
+        return slot;
     }
 
     /**
@@ -49,6 +71,11 @@ public final class PickPerformer {
             return false;
         }
 
+        // A new pick supersedes any data pick still awaiting the server (it
+        // should always have answered by now; this just guarantees a stale
+        // request can never hijack an unrelated later held-slot update).
+        pendingDataPickSlot = -1;
+
         boolean creative = player.isCreative();
         SlotChooser chooser = PickBlockSlotsClient.chooser(creative);
         if (!chooser.hasReservedSlots()) {
@@ -58,6 +85,31 @@ public final class PickPerformer {
         // includeData mirrors vanilla Ctrl+pick (copy block entity / NBT):
         // Minecraft.pickBlockOrEntity() reads hasControlDown() for this.
         boolean includeData = mc.hasControlDown();
+
+        // Ctrl+pick of a block-entity block (chest, shulker, spawner...): the
+        // data to copy lives server-side and is NOT reliably on the client, so
+        // we can't build the correct stack here. Fall back to vanilla's
+        // server round-trip (Approach B for this case only): stash the
+        // reserved slot, let vanilla pick, then the handleSetHeldSlot mixin
+        // moves the server-filled item into the reserved slot. Placements
+        // only: if the item is already in a hotbar slot, our normal path
+        // selects it instead of deferring.
+        // Creative only: the server copies block data solely for players
+        // with infinite materials; in survival a Ctrl+pick is an ordinary
+        // pick (and deferring would wait on a reply that never comes).
+        if (creative && includeData && hit instanceof BlockHitResult blockHit
+                && level.getBlockState(blockHit.getBlockPos())
+                        .hasBlockEntity()) {
+            ItemStack preview = resolvePickedStack(mc, level, player, hit,
+                    includeData);
+            Inventory inventory = player.getInventory();
+            if (preview != null && !preview.isEmpty()
+                    && findHotbarSlot(inventory, preview) < 0) {
+                pendingDataPickSlot = chooser.choose(-1).slot();
+            }
+            return false; // let vanilla perform the data-correct pick
+        }
+
         ItemStack picked = resolvePickedStack(mc, level, player, hit,
                 includeData);
         if (picked == null || picked.isEmpty()) {
@@ -91,6 +143,49 @@ public final class PickPerformer {
             default:
                 return false;
         }
+    }
+
+    /**
+     * Complete a deferred Ctrl+data-block pick. Called from the
+     * {@code handleSetHeldSlot} mixin after vanilla's server round-trip has
+     * placed the data-correct item into {@code serverSlot} and selected it.
+     * Moves that item into the reserved slot and selects it, so the result
+     * matches a normal reserved-slot pick. If the reserved slot IS the slot
+     * the server chose, nothing to move -- just leave it selected.
+     */
+    public static void completeDataPick(int serverSlot, int reservedSlot) {
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        MultiPlayerGameMode gameMode = mc.gameMode;
+        if (player == null || gameMode == null) {
+            return;
+        }
+        if (serverSlot < 0 || serverSlot >= SlotChooser.HOTBAR_SIZE
+                || reservedSlot < 0
+                || reservedSlot >= SlotChooser.HOTBAR_SIZE
+                || serverSlot == reservedSlot) {
+            return;
+        }
+        // Already in a reserved slot (e.g. re-picking a data chest that's in
+        // the hotbar -- the client-side preview lacks the contents, so it
+        // didn't match and we booked a placement): stay put instead of
+        // bouncing between reserved slots. choose() on it marks it as just
+        // used, same as a normal select-existing pick.
+        SlotChooser chooser = PickBlockSlotsClient.chooser(player.isCreative());
+        for (int slot : chooser.reservedSlots()) {
+            if (slot == serverSlot) {
+                chooser.choose(serverSlot);
+                return;
+            }
+        }
+        Inventory inv = player.getInventory();
+        // SWAP the server-chosen hotbar slot into the reserved slot. SWAP's
+        // button is the destination hotbar index; the source is the slot the
+        // server just filled (a hotbar slot -> container index 36-44).
+        int containerSlot = inventoryToContainerSlot(serverSlot);
+        gameMode.handleContainerInput(player.inventoryMenu.containerId,
+                containerSlot, reservedSlot, ContainerInput.SWAP, player);
+        inv.setSelectedSlot(reservedSlot);
     }
 
     /** Compute the stack this pick would yield, or null if none. */
@@ -135,14 +230,49 @@ public final class PickPerformer {
             MultiPlayerGameMode gameMode, LocalPlayer player, Inventory inv,
             ItemStack picked, int reservedSlot, boolean creative) {
         if (creative) {
-            // Creative: update the local inventory (the game-mode call below
-            // only sends the packet, it does not touch local state), then tell
-            // the server. handleCreativeModeItemAdd passes its slot argument
-            // straight into ServerboundSetCreativeModeSlotPacket as the *menu*
-            // slot, so it must be the container index (36-44), not 0-8.
-            inv.setItem(reservedSlot, picked.copy());
-            gameMode.handleCreativeModeItemAdd(picked.copy(),
-                    inventoryToContainerSlot(reservedSlot));
+            // If the picked item is already in the main inventory, SWAP that
+            // stack in (same as survival, and as vanilla creative pick does)
+            // instead of conjuring a fresh copy -- otherwise every re-pick
+            // leaves another stray stack of the same item behind. The
+            // displaced occupant lands in the slot the item came from.
+            // (tryPick already ruled out the hotbar, so any match is 9-35.)
+            int source = findSmallestStack(inv, picked);
+            ItemStack occupant = inv.getItem(reservedSlot);
+            boolean displaces = !occupant.isEmpty()
+                    && !ItemStack.isSameItemSameComponents(occupant, picked);
+
+            // Wherever the occupant goes, prefer folding it into a matching
+            // stack the player already has (so picks never fragment stacks).
+            int merge = displaces
+                    ? findMergeSlot(inv, occupant, reservedSlot) : -1;
+
+            if (source >= 0 && merge < 0) {
+                // Plain swap: occupant lands where the item came from.
+                swapIntoReserved(gameMode, player, inv, source, reservedSlot);
+                return;
+            }
+
+            ItemStack placed = picked.copy();
+            if (merge >= 0) {
+                ItemStack merged = inv.getItem(merge).copy();
+                merged.grow(occupant.getCount());
+                creativeSet(gameMode, inv, merge, merged);
+            } else if (displaces) {
+                // Fresh placement, nothing to merge into: relocate the
+                // occupant to a free slot (as vanilla does). If the inventory
+                // is completely full, overwrite -- also what vanilla does.
+                int free = inv.getFreeSlot();
+                if (free >= 0) {
+                    creativeSet(gameMode, inv, free, occupant.copy());
+                }
+            }
+            if (source >= 0) {
+                // Move the existing stack (not a fresh copy) into the
+                // reserved slot and vacate its old spot.
+                placed = inv.getItem(source).copy();
+                creativeSet(gameMode, inv, source, ItemStack.EMPTY);
+            }
+            creativeSet(gameMode, inv, reservedSlot, placed);
             inv.setSelectedSlot(reservedSlot);
             return;
         }
@@ -152,14 +282,78 @@ public final class PickPerformer {
         // slot's number key). Defensive guard: source should always be found
         // here (tryPick checked), but if not, do nothing rather than select an
         // empty slot.
-        int source = inv.findSlotMatchingItem(picked);
+        int source = findSmallestStack(inv, picked);
         if (source < 0) {
             return;
         }
-        int containerSlot = inventoryToContainerSlot(source);
+        swapIntoReserved(gameMode, player, inv, source, reservedSlot);
+    }
+
+    /**
+     * Creative-mode set of one inventory slot: update the local inventory
+     * (the game-mode call only sends the packet, it does not touch local
+     * state), then tell the server. handleCreativeModeItemAdd passes its slot
+     * straight into ServerboundSetCreativeModeSlotPacket as the *menu* slot,
+     * so it must be the container index (hotbar 36-44), not 0-8. An empty
+     * stack clears the slot.
+     */
+    private static void creativeSet(MultiPlayerGameMode gameMode,
+            Inventory inv, int slot, ItemStack stack) {
+        inv.setItem(slot, stack.copy());
+        gameMode.handleCreativeModeItemAdd(stack.copy(),
+                inventoryToContainerSlot(slot));
+    }
+
+    /** SWAP inventory slot {@code source} into the reserved hotbar slot. */
+    private static void swapIntoReserved(MultiPlayerGameMode gameMode,
+            LocalPlayer player, Inventory inv, int source, int reservedSlot) {
         gameMode.handleContainerInput(player.inventoryMenu.containerId,
-                containerSlot, reservedSlot, ContainerInput.SWAP, player);
+                inventoryToContainerSlot(source), reservedSlot,
+                ContainerInput.SWAP, player);
         inv.setSelectedSlot(reservedSlot);
+    }
+
+    /**
+     * Find the inventory slot (0-35) holding the SMALLEST stack matching
+     * {@code picked}, or -1 if none (ties: lowest slot index). Pulling the
+     * smallest partial stack into the hotbar frees inventory space soonest
+     * and leaves fewer partial stacks behind -- the same choice hand-refill
+     * mods make. Callers have already ruled out the hotbar, so in practice
+     * this lands in 9-35.
+     */
+    private static int findSmallestStack(Inventory inv, ItemStack picked) {
+        int best = -1;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack candidate = inv.getItem(slot);
+            if (ItemStack.isSameItemSameComponents(candidate, picked)
+                    && (best < 0 || candidate.getCount()
+                            < inv.getItem(best).getCount())) {
+                best = slot;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * Find an inventory slot (0-35, excluding {@code exclude}) holding a stack
+     * of the same item as {@code stack} with room for ALL of it, or -1. Used
+     * to fold a displaced item back into a stack the player already has,
+     * rather than spreading it across a new slot.
+     */
+    private static int findMergeSlot(Inventory inv, ItemStack stack,
+            int exclude) {
+        for (int slot = 0; slot < 36; slot++) {
+            if (slot == exclude) {
+                continue;
+            }
+            ItemStack candidate = inv.getItem(slot);
+            if (ItemStack.isSameItemSameComponents(candidate, stack)
+                    && candidate.getCount() + stack.getCount()
+                            <= candidate.getMaxStackSize()) {
+                return slot;
+            }
+        }
+        return -1;
     }
 
     /**
