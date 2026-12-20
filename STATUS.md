@@ -78,8 +78,8 @@ repeated Ctrl+pick stays put; survival swap/rotation.
 
 ### Release checklist
 
-- [ ] Optional: smoke test on a real multiplayer server (network latency vs
-      the Ctrl+pick round-trip).
+- [x] Multiplayer: 26.3 beta tested on the user's own server (2026-12-19),
+      worked as intended with their personal config.
 - [ ] Fix the `github.com/TODO` placeholder in `fabric.mod.json`.
 - [ ] Mod icon (`assets/pickblock-slots/icon.png`).
 - [ ] Modrinth listing: upload the two jars (26.3; 26.4 + 26.4.1).
