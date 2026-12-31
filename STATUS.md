@@ -117,7 +117,8 @@ universal among players who'd use this mod.
       renders of smooth stone, stone bricks, spruce planks, bricks + diamond
       pickaxe (Mojang textures). Compositing script and sources live outside
       the repo in ~/proj/pickblock-slots-icon/.
-- [ ] Modrinth listing: upload the two jars (26.3; 26.4.1).
+- [x] Modrinth listing: both jars uploaded; submitted for moderation
+      review 2026-12-31.
 
 ## MojMap name reference (verified against 26.2; unchanged in 26.3/26.4)
 
