@@ -3,20 +3,22 @@
 Snapshot of what's done, what's verified, and what's pending. Read this first
 when resuming.
 
-## >>> RESUME HERE (2026-12-19: 26.3 + 26.4 verified in-game) <<<
+## >>> RESUME HERE (2026-12-30: 1.0 jars built for 26.3 + 26.4.1) <<<
 
-**State: feature-complete and verified in-game on BOTH 26.3 and 26.4.**
-What remains is release polish only (see "Release checklist" below).
+**State: 1.0 released to git (2026-12-30); next is the Modrinth upload.**
+Feature-complete; verified in-game on 26.3 and 26.4 (2026-12-19) and in
+daily use on 26.3. See "Release checklist" below.
 
-**Targets: MC 26.3 and 26.4.x (26.2 dropped).** One jar per line:
+**Targets: MC 26.3 and 26.4.1 (26.2 dropped; plain 26.4 deliberately
+unsupported -- 26.4.1 is the security release).** One jar per line:
 
     export JAVA_HOME=$(/usr/libexec/java_home -v 25)
-    ./gradlew build -Pmc=26.3   # build/libs/pickblock-slots-0.1.0+mc26.3.jar
-    ./gradlew build             # default 26.4: ...+mc26.4.jar (26.4, 26.4.1)
+    ./gradlew build -Pmc=26.3   # build/libs/pickblock-slots-1.0+mc26.3.jar
+    ./gradlew build             # default 26.4.1: ...-1.0+mc26.4.1.jar
     ./gradlew runClient -Pmc=26.3
 
 - Per-version deps live in `versions/<mc>.properties`; fabric.mod.json's
-  `minecraft` range is stamped from there (`~26.3` / `~26.4`).
+  `minecraft` range is stamped from there (`~26.3` / `~26.4.1`).
 - Toolchain matches Fabric's 26.4.1 template: Gradle 9.9.4, Loom
   1.20-SNAPSHOT (Loom 1.17 can't parse 26.4 metadata), loader 0.20.1.
 - Mod Menu / Cloth Config come from Modrinth's maven (reachable through
@@ -80,9 +82,13 @@ repeated Ctrl+pick stays put; survival swap/rotation.
 
 - [x] Multiplayer: 26.3 beta tested on the user's own server (2026-12-19),
       worked as intended with their personal config.
-- [ ] Fix the `github.com/TODO` placeholder in `fabric.mod.json`.
-- [ ] Mod icon (`assets/pickblock-slots/icon.png`).
-- [ ] Modrinth listing: upload the two jars (26.3; 26.4 + 26.4.1).
+- [x] Fix the `github.com/TODO` placeholder in `fabric.mod.json`.
+- [x] Version 1.0; 26.4 target retargeted to 26.4.1 (2026-12-30).
+- [x] Mod icon (`assets/pickblock-slots/icon.png`, 512px): minecraft.wiki
+      renders of smooth stone, stone bricks, spruce planks, bricks + diamond
+      pickaxe (Mojang textures). Compositing script and sources live outside
+      the repo in ~/proj/pickblock-slots-icon/.
+- [ ] Modrinth listing: upload the two jars (26.3; 26.4.1).
 
 ## MojMap name reference (verified against 26.2; unchanged in 26.3/26.4)
 

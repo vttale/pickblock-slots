@@ -11,7 +11,7 @@ skip to "Installing the built mod".
 
 ## 1. Install a JDK 25
 
-Minecraft 26.3 and 26.4 are built on **Java 25** (their servers require JDK
+Minecraft 26.3 and 26.4.1 are built on **Java 25** (their servers require JDK
 25), so build against 25 to match the runtime the client actually launches
 with.
 
@@ -70,7 +70,7 @@ gradle.properties):
     export JAVA_HOME=$(/usr/libexec/java_home -v 25)
     ./gradlew test                # 44 tests
     ./gradlew build -Pmc=26.3     # build/libs/pickblock-slots-<ver>+mc26.3.jar
-    ./gradlew build               # 26.4 (covers 26.4 and 26.4.1)
+    ./gradlew build               # 26.4.1 (plain 26.4 not supported)
 
 Mod Menu and Cloth Config resolve from Modrinth's maven
 (`maven.modrinth:<slug>:<version>`), which is reachable through the proxy;
@@ -81,7 +81,7 @@ required -- the legacy short `fabric-loom` id fails.)
 
 ## 4. Run the client
 
-    ./gradlew runClient -Pmc=26.3   # or omit -Pmc for 26.4
+    ./gradlew runClient -Pmc=26.3   # or omit -Pmc for 26.4.1
 
 Dev-client config is saved in `run/config/pickblock-slots.json` and worlds in
 `run/saves/` (both git-ignored). Opening a world in a newer version converts

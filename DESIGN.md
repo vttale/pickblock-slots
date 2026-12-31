@@ -1,6 +1,6 @@
 # pickblock-slots -- Design
 
-A client-side Fabric mod for Minecraft (Java) 26.3 / 26.4 that constrains
+A client-side Fabric mod for Minecraft (Java) 26.3 / 26.4.1 that constrains
 Pick Block to a user-configured set of **reserved hotbar slots**, so it never
 clobbers slots you dedicate to other things (food, rockets, tools, etc.).
 
@@ -28,7 +28,7 @@ N-deep pick buffer.
 - **Side:** Client-only. No server component, works on any vanilla server
   (see "Server nuance" for why, and how we stay client-only).
 - **Config:** Mod Menu + Cloth Config dependency is acceptable.
-- **Target:** Minecraft (Java) 26.3 and 26.4.x (originally developed on 26.2;
+- **Target:** Minecraft (Java) 26.3 and 26.4.1 (originally developed on 26.2;
   the pick code is unchanged across 26.2-26.4.1), which use official Mojang
   mappings (MojMap) -- Yarn is discontinued and there is no intermediary
   namespace. The method names in the sections below are written in the *old
