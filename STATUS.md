@@ -5,7 +5,7 @@ when resuming.
 
 ## >>> RESUME HERE (2026-12-30: 1.0 jars built for 26.3 + 26.4.1) <<<
 
-**State: 1.0 released to git (2026-12-30); next is the Modrinth upload.**
+**State: 1.0 released (tag v1.0); 26.4.1 jar tested in-game 2026-12-31.**
 Feature-complete; verified in-game on 26.3 and 26.4 (2026-12-19) and in
 daily use on 26.3. See "Release checklist" below.
 
@@ -77,6 +77,25 @@ repeated Ctrl+pick stays put; survival swap/rotation.
   slot on Ctrl+pick (plain items select in place).
 - Creative Ctrl+pick of a data block with the hand on a reserved slot lands in
   that slot (vanilla's server picks it), not the LRU slot. Item-conserving.
+
+### Future consideration: creative displaced item can land in the hotbar
+
+Seen 2026-12-31 on 26.4.1 (single player, creative, empty hotbar, reserved
+`6,8-9`): picks filled 9, 8, 6 as expected; the next picks displaced the
+oak planks to hotbar slot 1 and the terracotta to slot 2, not the main
+inventory. A later re-pick of oak planks just selected slot 1 (case 1:
+already in the hotbar).
+
+Cause: the displaced item goes to `Inventory.getFreeSlot()`
+(`PickPerformer`, creative fresh-placement path), which returns the first
+empty slot and scans the hotbar (0-8) before the main inventory. Vanilla
+uses the same lookup, so this is vanilla parity; it only shows when the
+hotbar has empty non-reserved slots.
+
+Undecided whether to change it -- keeping recent blocks visible in the
+hotbar may even be preferable, and there's no user feedback yet. If
+changed: prefer a free main-inventory slot (9-35), falling back to the
+hotbar only when the main inventory is full. No action for 1.0.
 
 ### Release checklist
 
