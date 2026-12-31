@@ -97,6 +97,16 @@ hotbar may even be preferable, and there's no user feedback yet. If
 changed: prefer a free main-inventory slot (9-35), falling back to the
 hotbar only when the main inventory is full. No action for 1.0.
 
+### Future consideration: Fabric API dependency is nominal
+
+The mod's code uses no Fabric API modules -- only Fabric Loader
+(`ClientModInitializer`, `FabricLoader`); mixins come from the loader.
+`fabric.mod.json` still declares `"fabric-api": "*"`, so the game won't load
+the mod without it. It could be dropped (also from build.gradle), leaving Mod
+Menu (which needs several Fabric API modules) as the only reason to install
+it; Cloth Config needs only the loader. Low priority: Fabric API is nearly
+universal among players who'd use this mod.
+
 ### Release checklist
 
 - [x] Multiplayer: 26.3 beta tested on the user's own server (2026-12-19),
